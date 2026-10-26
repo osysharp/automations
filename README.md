@@ -53,3 +53,114 @@ outside a helpdesk: rules on their trigger and in order, loops stopped, a rule r
 they may not, conditions only on what the author may read, the three layers, locks, the hourly clock, and the page,
 wide and on a phone, light and dark — run with `osy test`, and photographed in a real browser with
 `osy test --pixels`.
+
+## Examples
+
+Taken from this package's own tests, which compile and run on every release.
+
+```osy
+using Osysharp.Identity;
+using Osysharp.Automations;
+using AutomationsKitTests;
+
+[Test(Shop)]
+void an_hourly_rule_runs_once_the_wait_is_long_enough_and_once_for_each_wait() {
+  TestClock.Set(new DateTime(2030, 3, 4, 9, 0, 0));
+  var poster = Place("poster");
+  runas (Ivy) { MoveJob(poster, JobStage.Ready); }
+  Background.Settle();
+  // Ready for 47 hours: not yet.
+  TestClock.Advance(TimeSpan.FromHours(47));
+  Background.Settle();
+  Assert.Equal("", JobOf(poster).Labels);
+  // 49 hours: labelled, and written down.
+  TestClock.Advance(TimeSpan.FromHours(2));
+  Background.Settle();
+  Assert.Equal("uncollected", JobOf(poster).Labels);
+  Assert.Equal(["The app's rule “Ready two days — uncollected”: Add a label: “uncollected”."], Notes(poster));
+  // Still waiting the same wait: it does not run again.
+  TestClock.Advance(TimeSpan.FromHours(5));
+  Background.Settle();
+  Assert.Equal(1, Notes(poster).Count);
+  // Collected — off the clock.
+  runas (Ivy) { MoveJob(poster, JobStage.Collected); }
+  TestClock.Advance(TimeSpan.FromHours(60));
+  Background.Settle();
+  Assert.Equal(1, Notes(poster).Count);
+}
+```
+
+From [`tests/clock.test.osy`](tests/clock.test.osy).
+
+```osy
+using Osysharp.Identity;
+using Osysharp.Automations;
+using AutomationsKitTests;
+
+[Test(Shop)]
+void the_rules_that_run_on_a_job_are_read_at_once_however_many_the_team_has() {
+  var job = Place("posters");
+  runas (Max) { LabelRule(1); }
+  var one = 0;
+  var rules = 0;
+  runas (Max) {
+    var subject = SubjectFor(Jobs());
+    var mark = Cost.Mark();
+    rules = RulesFor(subject, Job.Single(x => x.Id == job)).Count;
+    one = Cost.StatementsSince(mark);
+  }
+  runas (Max) { for (var i = 2; i <= 8; i++) { LabelRule(i); } }
+  runas (Max) {
+    var subject = SubjectFor(Jobs());
+    var mark = Cost.Mark();
+    var run = RulesFor(subject, Job.Single(x => x.Id == job));
+    var eight = Cost.StatementsSince(mark);
+    Log.Information("RulesFor: " + one + " statements with one rule of the team's, " + eight + " with eight");
+    Assert.Equal(rules + 7, run.Count);
+    // Each rule still carries its own condition and step.
+    Assert.Equal("gloss-8", run.Last().Steps[0].Values[0].Value);
+    Assert.Equal(1, run.Last().Tests.Count);
+    Assert.Equal(one, eight);
+  }
+}
+```
+
+From [`tests/cost.test.osy`](tests/cost.test.osy).
+
+```osy
+using Osysharp.Identity;
+using Osysharp.Automations;
+using AutomationsKitTests;
+
+[Test(Shop)]
+void the_teams_copy_replaces_the_apps_rule_for_everyone_and_restoring_it_brings_the_apps_back() {
+  runas (Max) {
+    CopyRule(Jobs(), "big-runs-recycled", AutomationLayer.Team);
+    ChangeCopy(CopyOf("big-runs-recycled"), Paper.Gloss);
+  }
+  var posters = Place("posters", copies: 600);
+  Assert.Equal(Paper.Gloss, JobOf(posters).Paper);
+  Assert.Equal("Rule “Big runs go on recycled paper” (as Max Berg): Use paper: Gloss.", Notes(posters)[0]);
+  // The list says what replaces what.
+  runas (Max) {
+    var line = RuleLines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
+    Assert.Contains("The team's copy replaces it", line.Notes);
+    RemoveRule(CopyOf("big-runs-recycled"));
+  }
+  var leaflets = Place("leaflets", copies: 900);
+  Assert.Equal(Paper.Recycled, JobOf(leaflets).Paper);
+}
+```
+
+From [`tests/layers.test.osy`](tests/layers.test.osy).
+
+## Learn more
+
+- [The Osysharp.Automations reference](https://osysharp.com/reference/ui/automations-kit/)
+- [Osysharp.Automations in the package catalogue](https://osysharp.com/packages/#osysharp-automations)
+- [The Osy# reference](https://osysharp.com/reference/) — the language, the runtime and every kit
+- [`llms-full.txt`](https://osysharp.com/llms-full.txt) — the whole reference and specification as one Markdown file, for a coding agent
+
+## Licence
+
+MIT — see [`LICENSE`](LICENSE).
