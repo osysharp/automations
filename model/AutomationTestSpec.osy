@@ -1,0 +1,8 @@
+namespace Osysharp.Automations;
+
+/// One condition of a rule, as data.
+public class AutomationTestSpec {
+  public string Condition = "";
+  public ConditionOp Op = ConditionOp.Is;
+  public string Value = "";
+}

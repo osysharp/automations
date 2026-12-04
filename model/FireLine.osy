@@ -1,0 +1,12 @@
+namespace Osysharp.Automations;
+
+/// One fire, as the history shows it.
+public class FireLine {
+  public Guid Id;
+  public DateTime At;
+  public string Said = "";
+  public FireOutcome Outcome;
+  /// The record's own line, and where it opens.
+  public string Title = "";
+  public string Link = "";
+}

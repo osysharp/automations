@@ -1,0 +1,15 @@
+namespace Osysharp.Automations;
+
+/// What one condition reads. ⚠ Appended, never inserted: an enum is stored by position.
+public enum ConditionKind {
+  /// One of a set — a status, a priority, a queue: `Choices()` offers them, `Value` answers the record's key.
+  [Label("Choice")] Choice,
+  /// Words — a subject line: `Value` answers them.
+  [Label("Text")] Text,
+  /// A number — `Value` answers it in invariant form.
+  [Label("Number")] Number,
+  /// Yes or no — `Is` answers it.
+  [Label("Yes or no")] Flag,
+  /// How long — `Since` answers when it started ("in its status since"); a rule asks for at least, or at most, so many hours.
+  [Label("Hours since")] Hours,
+}

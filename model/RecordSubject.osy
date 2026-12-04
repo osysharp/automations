@@ -1,0 +1,7 @@
+namespace Osysharp.Automations;
+
+/// The rules of a record type the app added nothing to.
+public class RecordSubject : AutomationSubjectBase {
+  public string Name = "";
+  public override string Record { get { return Name; } }
+}

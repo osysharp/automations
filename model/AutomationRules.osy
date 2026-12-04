@@ -7,16 +7,6 @@ using Osysharp.Ui;
 // when, if, then — and changed in an editor that offers only what can be: the app's triggers, its conditions with the
 // comparisons each takes, and its `[Action]`s with the choices each parameter offers.
 
-/// The Automations part of the app's settings area — for everybody who works with them. Discovered, never wired.
-public class AutomationSettingsSections : ISettingsProvider {
-  public SettingsLink[] Sections() {
-    return [
-      new SettingsLink { Label = "Automations", To = "/settings/automations", Group = "Automation", Icon = Icons.Bolt, Order = 60,
-                         Shown = RunsAutomations, Hint = "Rules that do the routine work when something happens." },
-    ];
-  }
-}
-
 /// The rules, as a settings page.
 [Route("/settings/automations")] [Layout(SettingsFrame)] [Authorize(RunsAutomations)] [Render(CSR)] [Title("Automations")]
 public component AutomationsSettings() { render { AutomationRules(); } }
@@ -64,21 +54,21 @@ public component AutomationRules(string subject = "") {
   on mount { Load(); }
 
   action Load() {
-    key = subject != "" ? subject : FirstSubject();
-    noun = NounOf(key);
-    lines = RuleLines(key);
-    fires = RecentFires(key);
-    triggers = TriggerChoices(key);
+    key = subject != "" ? subject : AutomationSubjectBase.FirstKey();
+    noun = AutomationSubjectBase.NounOf(key);
+    lines = AutomationRule.Lines(key);
+    fires = AutomationFire.Recent(key);
+    triggers = AutomationSubjectBase.TriggerChoices(key);
     var keys = triggers.Select(t => t.Key).ToList();
     keys.Add("@hourly");
     whenKeys = keys;
-    conditions = ConditionChoices(key);
-    actions = StepChoices(key);
-    manager = KeepsTeamRules();
+    conditions = ConditionInfo.ListFor(key);
+    actions = AutomationSubjectBase.StepChoices(key);
+    manager = AutomationRule.KeepsTeamRules();
   }
 
   action Open(RuleLine line) {
-    var d = DraftOf(key, line.Key);
+    var d = AutomationRule.DraftOf(key, line.Key);
     editingId = d.Id; replaces = d.Replaces; name = d.Name; teamRule = d.Layer == AutomationLayer.Team; off = d.Off;
     when = d.Hourly ? "@hourly" : d.When;
     tests = d.Tests; steps = d.Steps;
@@ -94,8 +84,8 @@ public component AutomationRules(string subject = "") {
   action Close() { editing = false; }
 
   action Reword() {
-    testWords = tests.Select(t => TestLine(key, t)).ToList();
-    stepWords = steps.Select(s => StepLine(s)).ToList();
+    testWords = tests.Select(t => AutomationRule.TestLine(key, t)).ToList();
+    stepWords = steps.Select(s => AutomationRule.StepLine(s)).ToList();
   }
 
   action StartTest() { addingTest = !addingTest; testKey = ""; testValue = ""; testOp = ConditionOp.Is; }
@@ -110,13 +100,13 @@ public component AutomationRules(string subject = "") {
   action DropTest(int i) { var next = tests.ToList(); next.RemoveAt(i); tests = next; Reword(); }
 
   action StartStep() { addingStep = !addingStep; stepAction = ""; stepDrafts = []; }
-  action PickAction() { stepDrafts = StepDraftsFor(actions.FirstOrDefault(a => a.Name == stepAction)).ToArray(); }
+  action PickAction() { stepDrafts = StepParamDraft.ListFor(actions.FirstOrDefault(a => a.Name == stepAction)).ToArray(); }
   action AddStep() {
     if (stepAction == "") { problem = "Choose what it does."; return; }
-    var values = StepValuesOf(stepDrafts.ToList());
+    var values = StepParamDraft.ValuesOf(stepDrafts.ToList());
     // ⛔ CHECKED AS IT WILL RUN, BEFORE IT IS KEPT. A date typed as "next tuesday" used to be saved, and refused on
     //    the record the first time the rule fired — where nobody who could fix it was looking.
-    var wrong = StepValuesProblem(stepAction, values);
+    var wrong = AutomationRule.StepValuesProblem(stepAction, values);
     if (wrong != "") { problem = wrong; return; }
     problem = "";
     var next = steps.ToList();
@@ -130,7 +120,7 @@ public component AutomationRules(string subject = "") {
   action Save() {
     problem = "";
     try {
-      SaveRule(new RuleDraft { Id = editingId, Subject = key, Name = name, Layer = teamRule ? AutomationLayer.Team : AutomationLayer.Personal, When = when == "@hourly" ? "" : when,
+      AutomationRule.Save(new RuleDraft { Id = editingId, Subject = key, Name = name, Layer = teamRule ? AutomationLayer.Team : AutomationLayer.Personal, When = when == "@hourly" ? "" : when,
                                Hourly = when == "@hourly", Off = off, Replaces = replaces, Tests = tests, Steps = steps });
       notice = "“" + name.Trim() + "” saved.";
       editing = false;
@@ -140,7 +130,7 @@ public component AutomationRules(string subject = "") {
   action Remove() {
     problem = "";
     try {
-      RemoveRule(editingId!.Value);
+      AutomationRule.Discard(editingId!.Value);
       notice = replaces != "" ? "Restored the app's rule." : "“" + name.Trim() + "” removed.";
       editing = false;
       Load();
@@ -149,25 +139,25 @@ public component AutomationRules(string subject = "") {
   action Copy(RuleLine line, AutomationLayer to) {
     notice = ""; problem = "";
     try {
-      CopyRule(key, line.Default, to);
+      AutomationRule.Copy(key, line.Default, to);
       notice = to == AutomationLayer.Team ? "Copied for the team — change it here; the app's rule waits until you restore it."
                                           : "Copied for you — it replaces the app's rule on yours.";
       Load();
     } catch (Exception ex) { notice = ex.Message; }
   }
   action Restore(RuleLine line) {
-    try { RemoveRule(line.Row!.Value); notice = "Restored the app's rule."; Load(); }
+    try { AutomationRule.Discard(line.Row!.Value); notice = "Restored the app's rule."; Load(); }
     catch (Exception ex) { notice = ex.Message; }
   }
   action Switch(RuleLine line) {
-    try { SwitchRule(line.Row!.Value, line.Off); Load(); } catch (Exception ex) { notice = ex.Message; }
+    try { AutomationRule.Switch(line.Row!.Value, line.Off); Load(); } catch (Exception ex) { notice = ex.Message; }
   }
   action Lock(RuleLine line) {
-    try { LockRule(key, line.Default, !line.Locked); notice = line.Locked ? "Unlocked." : "Locked — nobody's copy replaces it."; Load(); }
+    try { AutomationLock.Set(key, line.Default, !line.Locked); notice = line.Locked ? "Unlocked." : "Locked — nobody's copy replaces it."; Load(); }
     catch (Exception ex) { notice = ex.Message; }
   }
   action Move(RuleLine line, int by) {
-    try { MoveRule(line.Row!.Value, by); Load(); } catch (Exception ex) { notice = ex.Message; }
+    try { AutomationRule.Move(line.Row!.Value, by); Load(); } catch (Exception ex) { notice = ex.Message; }
   }
 
   string ConditionLabel(string k) {
@@ -315,7 +305,7 @@ public component AutomationRules(string subject = "") {
 }
 
 /// One rule in the list: its sentence, its notes, and what the reader may do with it.
-component RuleRow(RuleLine line, bool manager, Action onOpen, Action onCopyForTeam, Action onCopyForMe, Action onRestore,
+internal component RuleRow(RuleLine line, bool manager, Action onOpen, Action onCopyForTeam, Action onCopyForMe, Action onRestore,
                   Action onSwitch, Action onLock, Action onUp, Action onDown) {
   render {
     // A copy sits under the rule it replaces, indented, with an accent edge; a rule that does not run here is dimmed.
@@ -362,48 +352,7 @@ component RuleRow(RuleLine line, bool manager, Action onOpen, Action onCopyForTe
 /// One parameter of a step being added, as the input its kind takes — the Ui kit's `ActionArgumentField`, which has
 /// one for every `ActionParameterKind`. It knew choices and yes-or-no and gave everything else one line of text, so a
 /// date, a duration or a list of tags was typed blind and refused only when the rule fired.
-component ParamInput(ActionParameter p, List<ActionChoice> choices, Binding<string> value) {
+internal component ParamInput(ActionParameter p, List<ActionChoice> choices, Binding<string> value) {
   render { ActionArgumentField(p, choices, value); }
 }
 
-/// One parameter of a step being written: what it is, what it offers, and what has been given so far.
-public class StepParamDraft {
-  public ActionParameter Parameter;
-  public List<ActionChoice> Choices = [];
-  public string Value = "";
-}
-
-/// A draft per parameter of `info` (the subject is the record the rule fires on, never asked), a choice preselected.
-public List<StepParamDraft> StepDraftsFor(ActionInfo? info) {
-  List<StepParamDraft> drafts = [];
-  if (info == null) { return drafts; }
-  foreach (var p in info!.Parameters.Where(x => !x.Subject)) {
-    var choices = ChoicesOf(info.Name, p);
-    drafts.Add(new StepParamDraft { Parameter = p, Choices = choices, Value = choices.Count > 0 && !p.Optional ? choices[0].Key : "" });
-  }
-  return drafts;
-}
-
-/// The values a step keeps: one per parameter given — a parameter left empty is left out, so an optional one takes its
-/// own default rather than an empty value it cannot read.
-public List<ActionValue> StepValuesOf(List<StepParamDraft> drafts) {
-  List<ActionValue> values = [];
-  foreach (var d in drafts) {
-    if (d.Value.Trim() != "") { values.Add(new ActionValue { Parameter = d.Parameter.Name, Value = d.Value.Trim() }); }
-  }
-  return values;
-}
-
-/// The choices one parameter offers the reader — an enum's members, or what its `[Choices]` function answers for them.
-public List<ActionChoice> ChoicesOf(string action, ActionParameter p) {
-  return p.ChoicesFromData ? Actions.Choices(action, p.Name) : p.Choices;
-}
-
-/// A condition being written, as the editor says it.
-public string TestLine(string subjectKey, AutomationTestSpec t) { return TestWords(SubjectFor(subjectKey), t); }
-
-/// A step being written, as the editor says it.
-public string StepLine(AutomationStepSpec s) {
-  var info = Actions.Find(s.Action);
-  return info == null ? s.Action : StepWords(info!, s.Values);
-}

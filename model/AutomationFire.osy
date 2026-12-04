@@ -1,0 +1,269 @@
+namespace Osysharp.Automations;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+// RUNNING — every event the app raises about a record is heard here, after the commit that raised it, and the rules about
+// that record that run on it run; the hourly clock runs the hourly rules. Each rule that runs leaves a FIRE: what it was,
+// what each step did or why it stopped, and who it ran as — and raises `AutomationRan`, so the record's history (a
+// timeline, the app's own) says so.
+//
+// ⚑ AFTER THE COMMIT, NEVER BEFORE. An event is heard once the work that raised it is committed, so a rule never acts on
+//   something that was rolled back, and reads the record as it now stands.
+//
+// ⚑ AN EVENT NO RULE IS ON COSTS NOTHING. `RunRules` says which events it cares about (`[Interest(nameof(RuleTriggers))]`)
+//   — the ones some rule that is on runs on — and the platform keeps that answer until a rule is saved, so an event no
+//   rule is on is never written, delivered or read for. The rules of the events one commit raised are read ONCE between
+//   them (`SavedRulesOf`, `[OncePerDelivery]`).
+//
+// ⚑ LOOP PROTECTION, BY CASCADE. A step runs as an action, and what it raises is in the same cascade as the event the
+//   rule ran on (the platform carries it): a rule runs once in a cascade, and is stopped (said once) when what it, or a
+//   rule it set off, did would run it again; a chain deeper than `MaxChain` is stopped too. Both are written as a fire,
+//   so a loop shows on the record. A rule set off by its OWN step alone (it tagged the record, and tagging is a change)
+//   is not a loop anybody needs to read about: it is passed over without a word. SECURITY-INVARIANT(an-automation-never-loops),
+//   guarded by tests/running.test.osy `two_rules_that_undo_each_other_each_run_once_and_the_loop_is_on_the_record`.
+
+/// One run of one rule on one record — the history.
+public entity AutomationFire {
+  /// The record type its rules are about, by full name.
+  [Required, MaxLength(200)] string Subject;
+  /// The record it ran on. A fire goes with its record.
+  [Required, OnDelete(Remove)] Entity Record;
+  /// "default:<key>" or "rule:<id>".
+  [Required, MaxLength(100)] string RuleKey;
+  /// The cascade it ran in — its event's root — so a rule runs once in one.
+  [MaxLength(64)] string Root = "";
+  /// Its name when it ran.
+  [MaxLength(120)] string RuleName = "";
+  /// Whose rule — none for the app's own.
+  AutomationLayer? Layer;
+  /// The app's rule it was, or replaced.
+  [MaxLength(80)] string Default = "";
+  /// The event it ran on, by class — "" for the hourly clock.
+  [MaxLength(200)] string Trigger = "";
+  DateTime At;
+  /// An hourly rule: when the clock it read started — it runs once for each.
+  DateTime? Since;
+  FireOutcome Outcome;
+  /// What each step was, and what it said — `[["Set priority: Urgent","Priority set to Urgent."], …]`.
+  [MaxLength(4000)] string Steps = "";
+  /// Why it stopped, or the step that was refused and why.
+  [MaxLength(1000)] string Problem = "";
+  /// Who it ran as — a person's name, or "the app".
+  [MaxLength(200)] string RanAs = "";
+  security {
+    allow read when RunsAutomations;
+    deny create;
+    deny update;
+    deny delete;
+  }
+
+  /// Run `rule` on `record`: its steps in order, each as whoever the rule runs as, with this fire as their cause; the first
+  /// refused stops the rest. Recorded, and `AutomationRan` raised.
+  ///
+  /// ⚠ A step is an action, and an action runs on its own unit of work and commits — the work of the event's other
+  ///   handlers so far commits with it, because the action must read it.
+  internal static void Run(AutomationSubjectBase subject, RuleToRun rule, Entity record, string trigger, string root, DateTime? since) {
+    var fire = NewFire(subject, rule, record, trigger, root, since);
+    var cause = fire.Id.ToString();
+    List<List<string>> done = [];
+    foreach (var step in rule.Steps) {
+      var action = Actions.Find(step.Action);
+      if (action == null) {
+        fire.Outcome = FireOutcome.Refused;
+        fire.Problem = $"“{WordsOf(step, null)}” cannot run — the app no longer offers it.";
+        break;
+      }
+      var subjectParam = action!.Parameters.FirstOrDefault(p => p.Subject);
+      List<ActionValue> here = [];
+      if (subjectParam != null) { here.Add(new ActionValue { Parameter = subjectParam!.Name, Value = record.Id.ToString() }); }
+      ActionResult result;
+      if (rule.Row == null) {
+        // The app's own rule — the app's authority, as its own code.
+        List<ActionValue> all = step.Values.ToList();
+        foreach (var v in here) { all.Add(v); }
+        result = Actions.Run(step.Action, all, cause: cause);
+      } else {
+        // A person's rule, or the team's — as whoever saved it, under their own rules.
+        result = Actions.RunConsented(step.Consent, here, cause: cause);
+      }
+      fire.RanAs = result.RanAs;
+      if (result.Outcome != ActionOutcome.Done) {
+        fire.Outcome = FireOutcome.Refused;
+        fire.Problem = $"“{WordsOf(step, action)}” was not done: {result.Problem}";
+        break;
+      }
+      done.Add([WordsOf(step, action), result.Said]);
+    }
+    fire.Steps = JsonSerializer.Serialize(done);
+    Raise(new AutomationRan { Record = record, Fire = fire });
+  }
+
+  /// A fire written as the kit's — Done until a step says otherwise.
+  internal static AutomationFire NewFire(AutomationSubjectBase subject, RuleToRun rule, Entity record, string trigger, string root, DateTime? since) {
+    return new AutomationFire {
+      Subject = subject.Record, Record = record, RuleKey = rule.Key, RuleName = rule.Name, Layer = rule.Layer,
+      Default = rule.Default, Trigger = trigger, At = DateTime.UtcNow, Since = since, Root = root,
+      Outcome = FireOutcome.Done, RanAs = rule.Row == null ? "the app" : "",
+    };
+  }
+
+  /// A rule that did not run — recorded, and `AutomationRan` raised, so a loop shows on the record.
+  internal static void Stop(AutomationSubjectBase subject, RuleToRun rule, Entity record, string trigger, string root, DateTime? since, string why) {
+    var fire = NewFire(subject, rule, record, trigger, root, since);
+    fire.Outcome = FireOutcome.Stopped;
+    fire.Problem = why;
+    fire.Steps = "[]";
+    Raise(new AutomationRan { Record = record, Fire = fire });
+  }
+
+  /// One tick of the clock at `now`: every hourly rule on every watched record — run once for each start of the clock it
+  /// reads (its first condition on hours: "in its status since"), so a record that waits on runs it again only when it
+  /// starts waiting again. Then fires older than `KeepFires` are deleted. Answers how many rules ran.
+  internal static int Sweep(DateTime now) {
+    var setup = App.Setting<AutomationsSetup>();
+    var ran = 0;
+    foreach (var subject in setup.Subjects) {
+      var conditions = AutomationCondition.ForSubject(subject);
+      foreach (var record in subject.Watching()) {
+        foreach (var rule in AutomationSubjectBase.RulesFor(subject, record).Where(r => r.Hourly && !r.Off)) {
+          var clock = rule.Tests.Select(t => conditions.FirstOrDefault(c => c.Key == t.Condition))
+            .FirstOrDefault(c => c != null && c.Kind == ConditionKind.Hours);
+          var since = clock == null ? null : clock!.Since(record);
+          if (since == null) { continue; }
+          if (!AutomationCondition.HoldsAt(conditions, rule.Tests, record, now)) { continue; }
+          var key = rule.Key;
+          var at = since.Value;
+          if (AutomationFire.Any(f => f.RuleKey == key && f.Record == record && f.Since == at)) { continue; }
+          Run(subject, rule, record, "", "", since);
+          ran = ran + 1;
+        }
+      }
+    }
+    var cutoff = now - setup.KeepFires;
+    foreach (var f in AutomationFire.Where(x => x.At < cutoff).Take(500).ToList()) { f.Delete(); }
+    return ran;
+  }
+
+  // ── what a fire says ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// What a fire says, in the reader's words — for a record's history and the rules page: "Rule “Weekend rush” ran: Set
+  /// rush: Today.", "Rule “Tell the lead” was refused — “Tell the lead” was not done: …", "Rule “X” was stopped: …".
+  public string Sentence() {
+    // The app's own rule is named as the app names it NOW, in the reader's words; a person's rule as it was saved.
+    var ruleName = this.RuleName;
+    if (this.Layer == null && this.Default != "") {
+      var subject = AutomationSubjectBase.SubjectOf(this.Subject);
+      var key = this.Default;
+      var d = subject.Defaults().FirstOrDefault(x => x.Key == key);
+      if (d != null) { ruleName = d!.Name; }
+    }
+    var name = this.Layer == null ? $"The app's rule “{ruleName}”" : $"Rule “{ruleName}”";
+    if (this.Outcome == FireOutcome.Stopped) { return $"{name} was stopped: {this.Problem}"; }
+    List<string> did = [];
+    foreach (var pair in JsonSerializer.Deserialize<List<List<string>>>(this.Steps == "" ? "[]" : this.Steps)) {
+      if (pair.Count > 0) { did.Add(pair[0]); }
+    }
+    var who = this.RanAs == "" || this.Layer == null ? "" : $" (as {this.RanAs})";
+    if (this.Outcome == FireOutcome.Refused) {
+      return did.Count == 0 ? $"{name}{who} did nothing: {this.Problem}"
+                            : $"{name}{who} did {string.Join(" · ", did)} — then {this.Problem}";
+    }
+    return $"{name}{who}: {string.Join(" · ", did)}.";
+  }
+
+  /// What a step says on its rule's run — kept on a saved rule, said from the app's rule as it runs.
+  private static string WordsOf(RuleStepToRun step, ActionInfo? info) {
+    if (step.Label != "") { return step.Label; }
+    return info == null ? step.Action : AutomationRule.StepWords(info!, step.Values);
+  }
+
+  /// What ran lately, newest first — on the record whose id is `record`, or on any the reader may read. A record is read
+  /// through its fire AS THE READER: one they may not read reads as nothing, and nobody is shown what ran on it.
+  public static List<FireLine> Recent(string subjectKey, Guid? record = null, int take = 30) {
+    var subject = AutomationSubjectBase.SubjectFor(subjectKey);
+    var key = subject.Record;
+    var fires = record == null
+      ? AutomationFire.Where(f => f.Subject == key).OrderByDescending(f => f.At).Take(take * 2).ToList()
+      : AutomationFire.Where(f => f.Subject == key && f.Record.Id == record.Value).OrderByDescending(f => f.At).Take(take).ToList();
+    List<FireLine> lines = [];
+    foreach (var f in fires) {
+      if (lines.Count >= take) { break; }
+      var on = f.Record;
+      if (on == null) { continue; }
+      lines.Add(new FireLine { Id = f.Id, At = f.At, Said = f.Sentence(), Outcome = f.Outcome,
+                               Title = Records.Title(on!), Link = Records.Link(on!) });
+    }
+    return lines;
+  }
+}
+
+/// Every event about a record runs the rules about that record that are on it — after the commit that raised it, as the
+/// app. It hears only the events some rule is on (`RuleTriggers`).
+[On]
+[Interest(nameof(RuleTriggers))]
+internal void RunRules(Event e) {
+  var record = Events.About(e);
+  if (record == null) { return; }
+  var trigger = Events.Type(e);
+  if (trigger == typeof(AutomationRan).FullName) { return; }
+  var subject = AutomationSubjectBase.SubjectOf(Records.Type(record!));
+  var key = subject.Record;
+  var holder = subject.HolderOf(record!);
+  Guid? who = null;
+  if (holder != null) { who = holder!.Id; }
+  var saved = SavedRulesOf(key, who);
+  if (!subject.Defaults().Any(d => !d.Hourly && !d.Off && d.When == trigger)
+      && !saved.Team.Any(r => r.When == trigger) && !saved.Mine.Any(r => r.When == trigger)) { return; }
+  var setup = App.Setting<AutomationsSetup>();
+  // The CASCADE it belongs to — the event nothing automatic caused, at its top — and how deep in it this one is. When a
+  // rule's own step raised it, that rule.
+  var delivery = Events.Delivery();
+  var root = delivery == null ? Guid.NewGuid().ToString() : delivery!.Root.ToString();
+  var depth = delivery == null ? 0 : delivery!.Depth;
+  var by = "";
+  if (delivery != null && delivery!.Cause != "") {
+    var causeId = Guid.Parse(delivery!.Cause);
+    var caused = AutomationFire.FirstOrDefault(f => f.Id == causeId);
+    if (caused != null) { by = caused!.RuleKey; }
+  }
+  var rules = AutomationSubjectBase.RulesFrom(subject, saved).Where(r => !r.Hourly && !r.Off && r.When == trigger).ToList();
+  // What a rule may ask, once for every rule — the record's fields cost no statement; a computed condition may.
+  var conditions = rules.Any(r => r.Tests.Count > 0) ? AutomationCondition.ForSubject(subject) : new List<AutomationCondition>();
+  var now = DateTime.UtcNow;
+  foreach (var rule in rules) {
+    if (!AutomationCondition.HoldsAt(conditions, rule.Tests, record!, now)) { continue; }
+    var ruleKey = rule.Key;
+    // A rule runs once in a cascade: on what it, or a rule it set off, did, it is stopped — said once, not every turn.
+    if (AutomationFire.Any(f => f.Root == root && f.RuleKey == ruleKey && f.Outcome != FireOutcome.Stopped)) {
+      if (by != ruleKey && !AutomationFire.Any(f => f.Root == root && f.RuleKey == ruleKey && f.Outcome == FireOutcome.Stopped)) {
+        AutomationFire.Stop(subject, rule, record!, trigger, root, null, "It already ran on this — it would have run again on what it, or a rule it set off, had just done.");
+      }
+      continue;
+    }
+    if (depth >= setup.MaxChain) {
+      AutomationFire.Stop(subject, rule, record!, trigger, root, null, $"{depth} automations ran in a row on this {AutomationSubjectBase.NounOf(key)} — the chain was stopped here.");
+      continue;
+    }
+    AutomationFire.Run(subject, rule, record!, trigger, root, null);
+  }
+}
+
+/// The events some rule that is on runs on — the app's own and every saved one, the team's and each person's — by type:
+/// what `RunRules` hears. Kept by the platform until a rule is saved, so it is read once, not per event.
+[SuppressWarning("cost-unbounded-read")]   // every saved rule's trigger: the platform keeps the answer until a rule is saved
+internal List<string> RuleTriggers() {
+  List<string> types = [];
+  foreach (var subject in App.Setting<AutomationsSetup>().Subjects) {
+    foreach (var d in subject.Defaults()) {
+      if (!d.Off && !d.Hourly && !types.Contains(d.When)) { types.Add(d.When); }
+    }
+  }
+  foreach (var when in AutomationRule.Where(r => !r.Hourly && !r.Off).Select(r => r.When).ToList()) {
+    if (!types.Contains(when)) { types.Add(when); }
+  }
+  return types;
+}
+
+// ── the hourly clock ──────────────────────────────────────────────────────────────────────────────────────────────────
+

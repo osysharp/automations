@@ -1,0 +1,18 @@
+namespace Osysharp.Automations;
+
+/// A rule as it runs — the app's (`Default` set), or a row of the team's or a person's (`Row` set).
+public class RuleToRun {
+  /// "default:<key>" or "rule:<id>" — what loop protection and the hourly clock know a rule by.
+  public string Key = "";
+  public string Name = "";
+  /// The app's rule it is, or replaces — "" for a rule of its own.
+  public string Default = "";
+  public Guid? Row;
+  /// Null for the app's own.
+  public AutomationLayer? Layer;
+  public string When = "";
+  public bool Hourly;
+  public bool Off;
+  public List<AutomationTestSpec> Tests = [];
+  public List<RuleStepToRun> Steps = [];
+}

@@ -13,15 +13,15 @@ Guid CopyOf(string defaultKey) {
 
 /// The app's rule, copied and changed: its step now sets `paper`.
 void ChangeCopy(Guid id, Paper paper) {
-  var draft = DraftOf(Jobs(), "rule:" + id.ToString());
+  var draft = AutomationRule.DraftOf(Jobs(), "rule:" + id.ToString());
   draft.Steps = [Step(Actions.Of(UsePaper), Set("paper", paper.Name))];
-  SaveRule(draft);
+  AutomationRule.Save(draft);
 }
 
 [Test(Shop)]
 void the_teams_copy_replaces_the_apps_rule_for_everyone_and_restoring_it_brings_the_apps_back() {
   runas (Max) {
-    CopyRule(Jobs(), "big-runs-recycled", AutomationLayer.Team);
+    AutomationRule.Copy(Jobs(), "big-runs-recycled", AutomationLayer.Team);
     ChangeCopy(CopyOf("big-runs-recycled"), Paper.Gloss);
   }
   var posters = Place("posters", copies: 600);
@@ -29,9 +29,9 @@ void the_teams_copy_replaces_the_apps_rule_for_everyone_and_restoring_it_brings_
   Assert.Equal("Rule “Big runs go on recycled paper” (as Max Berg): Use paper: Gloss.", Notes(posters)[0]);
   // The list says what replaces what.
   runas (Max) {
-    var line = RuleLines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
+    var line = AutomationRule.Lines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
     Assert.Contains("The team's copy replaces it", line.Notes);
-    RemoveRule(CopyOf("big-runs-recycled"));
+    AutomationRule.Discard(CopyOf("big-runs-recycled"));
   }
   var leaflets = Place("leaflets", copies: 900);
   Assert.Equal(Paper.Recycled, JobOf(leaflets).Paper);
@@ -46,8 +46,8 @@ void a_rule_shipped_off_runs_once_the_team_switches_it_on() {
   Background.Settle();
   Assert.Equal("", JobOf(menus).Labels);
   runas (Max) {
-    CopyRule(Jobs(), "ready-shelved", AutomationLayer.Team);
-    SwitchRule(CopyOf("ready-shelved"), true);
+    AutomationRule.Copy(Jobs(), "ready-shelved", AutomationLayer.Team);
+    AutomationRule.Switch(CopyOf("ready-shelved"), true);
   }
   var cards = Place("cards");
   runas (Ivy) { MoveJob(cards, JobStage.Ready); }
@@ -59,8 +59,8 @@ void a_rule_shipped_off_runs_once_the_team_switches_it_on() {
 [Test(Shop)]
 void a_copy_switched_off_turns_the_apps_rule_off() {
   runas (Max) {
-    CopyRule(Jobs(), "big-runs-recycled", AutomationLayer.Team);
-    SwitchRule(CopyOf("big-runs-recycled"), false);
+    AutomationRule.Copy(Jobs(), "big-runs-recycled", AutomationLayer.Team);
+    AutomationRule.Switch(CopyOf("big-runs-recycled"), false);
   }
   var posters = Place("posters", copies: 600);
   Assert.Equal(Paper.Plain, JobOf(posters).Paper);
@@ -73,10 +73,10 @@ void a_copy_switched_off_turns_the_apps_rule_off() {
 void a_persons_copy_replaces_the_apps_rule_only_on_what_they_hold() {
   TestClock.Set(new DateTime(2030, 3, 4, 9, 0, 0));
   runas (Ivy) {
-    CopyRule(Jobs(), "uncollected", AutomationLayer.Personal);
-    var draft = DraftOf(Jobs(), "rule:" + CopyOf("uncollected").ToString());
+    AutomationRule.Copy(Jobs(), "uncollected", AutomationLayer.Personal);
+    var draft = AutomationRule.DraftOf(Jobs(), "rule:" + CopyOf("uncollected").ToString());
     draft.Steps = [Step(Actions.Of(AddLabel), Set("label", "call-ivy"))];
-    SaveRule(draft);
+    AutomationRule.Save(draft);
   }
   var hers = Place("hers");
   var his = Place("his");
@@ -94,19 +94,19 @@ void a_persons_copy_replaces_the_apps_rule_only_on_what_they_hold() {
 [Test(Shop)]
 void a_locked_rule_cannot_be_copied_and_its_copies_wait() {
   runas (Max) {
-    CopyRule(Jobs(), "big-runs-recycled", AutomationLayer.Team);
+    AutomationRule.Copy(Jobs(), "big-runs-recycled", AutomationLayer.Team);
     ChangeCopy(CopyOf("big-runs-recycled"), Paper.Gloss);
-    LockRule(Jobs(), "big-runs-recycled", true);
+    AutomationLock.Set(Jobs(), "big-runs-recycled", true);
   }
   runas (Ivy) {
-    var ex = Assert.Throws<ValidationException>(() => CopyRule(Jobs(), "big-runs-recycled", AutomationLayer.Personal));
+    var ex = Assert.Throws<ValidationException>(() => AutomationRule.Copy(Jobs(), "big-runs-recycled", AutomationLayer.Personal));
     Assert.Equal("“Big runs go on recycled paper” is locked — it runs as the app wrote it, and nobody replaces it.", ex.Message);
   }
   var posters = Place("posters", copies: 600);
   Assert.Equal(Paper.Recycled, JobOf(posters).Paper);
   runas (Max) {
-    Assert.Contains("The team's copy waits while it is locked", RuleLines(Jobs()).Single(l => l.Key == "default:big-runs-recycled").Notes);
-    LockRule(Jobs(), "big-runs-recycled", false);
+    Assert.Contains("The team's copy waits while it is locked", AutomationRule.Lines(Jobs()).Single(l => l.Key == "default:big-runs-recycled").Notes);
+    AutomationLock.Set(Jobs(), "big-runs-recycled", false);
   }
   var leaflets = Place("leaflets", copies: 900);
   Assert.Equal(Paper.Gloss, JobOf(leaflets).Paper);
@@ -116,13 +116,13 @@ void a_locked_rule_cannot_be_copied_and_its_copies_wait() {
 [Test(Shop)]
 void the_list_offers_each_reader_only_what_they_may_do() {
   runas (Ivy) {
-    var line = RuleLines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
+    var line = AutomationRule.Lines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
     Assert.False(line.MayCopyForTeam);
     Assert.True(line.MayCopyForMe);
     Assert.False(line.MayLock);
   }
   runas (Max) {
-    var line = RuleLines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
+    var line = AutomationRule.Lines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
     Assert.True(line.MayCopyForTeam);
     Assert.True(line.MayLock);
   }

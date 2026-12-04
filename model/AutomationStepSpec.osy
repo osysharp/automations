@@ -1,0 +1,8 @@
+namespace Osysharp.Automations;
+
+/// One step of a rule, as data: the action, and the values it is given (the record it runs on is added when it runs).
+/// An app's own rule writes one as the action called (`Run(j => SetRush(j, Rush.High))`); a person's is what they picked.
+public class AutomationStepSpec {
+  public string Action = "";
+  public List<ActionValue> Values = [];
+}

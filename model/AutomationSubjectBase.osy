@@ -1,0 +1,228 @@
+namespace Osysharp.Automations;
+
+using Osysharp.Identity;
+
+/// What the app adds about one kind of record — declare an `AutomationSubject<T>`, never this. Every method runs on the
+/// server, as the app (the kit's own runs are the app's).
+public class AutomationSubjectBase {
+  /// The record type, by full name — `AutomationSubject<T>` answers it.
+  public virtual string Record { get { return ""; } }
+
+  /// Conditions the app COMPUTES — what is not one of the record's own fields (its tags, how long since a reply, a
+  /// value two fields make). Beside the record's own fields, which are offered by themselves; one with a field's name
+  /// takes that field's place.
+  public virtual List<AutomationCondition> Conditions() { return []; }
+
+  /// The rules the app ships with. Each keeps the app's updates until the team or a person copies it to change it.
+  public virtual List<AutomationDefault> Defaults() { return []; }
+
+  /// What the hourly clock looks at — the records an hourly rule (one with "for at least … hours") is checked against.
+  public virtual List<Entity> Watching() { return []; }
+
+  /// Whose record it is, for a person's own rules — a personal rule runs on what its owner holds. None: nobody's, and
+  /// no personal rule runs on it.
+  public virtual Principal? HolderOf(Entity record) { return null; }
+
+  /// Whether a step may be this action — every action done to the record by default. Leave out what makes no sense in
+  /// a rule.
+  public virtual bool Offers(ActionInfo action) { return true; }
+
+  /// The rules that run on `record`, in order: each of the app's (or the copy that takes its place — a person's copy on
+  /// what they hold, else the team's; never while it is locked), then the team's own, then the holder's own.
+  ///
+  /// ⚑ THE SCOPE OF A COPY IS THE WHOLE POINT. The team's copy replaces the app's rule for everybody; a person's copy
+  ///   replaces it only on what THEY hold (`HolderOf`), and for everybody else the team's (or the app's) still runs.
+  ///   SECURITY-INVARIANT(a-copy-replaces-only-for-its-scope), guarded by tests/layers.test.osy
+  ///   `a_persons_copy_replaces_the_apps_rule_only_on_what_they_hold`.
+  public static List<RuleToRun> RulesFor(AutomationSubjectBase subject, Entity record) {
+    var holder = subject.HolderOf(record);
+    Guid? who = null;
+    if (holder != null) { who = holder!.Id; }
+    return RulesFrom(subject, SavedRulesOf(subject.Record, who));
+  }
+
+  /// The rules that run, in order, from what is saved for the subject: each of the app's (or the copy in its place), then
+  /// the team's own, then the holder's own.
+  internal static List<RuleToRun> RulesFrom(AutomationSubjectBase subject, SavedRules saved) {
+    List<RuleToRun> rules = [];
+    foreach (var d in subject.Defaults()) {
+      var locked = d.Locked || saved.Locks.Contains(d.Key);
+      var personal = locked ? null : saved.Mine.FirstOrDefault(r => r.Replaces == d.Key);
+      var teams = locked ? null : saved.Team.FirstOrDefault(r => r.Replaces == d.Key);
+      if (personal != null) { rules.Add(personal!.FromRow(saved.Parts)); }
+      else if (teams != null) { rules.Add(teams!.FromRow(saved.Parts)); }
+      else { rules.Add(FromDefault(d)); }
+    }
+    foreach (var r in saved.Team.Where(x => x.Replaces == "")) { rules.Add(r.FromRow(saved.Parts)); }
+    foreach (var r in saved.Mine.Where(x => x.Replaces == "")) { rules.Add(r.FromRow(saved.Parts)); }
+    return rules;
+  }
+
+  /// The app's rule as one to run. Its steps' words are said only when a step runs (`AutomationFire.WordsOf`): an action whose choices
+  /// come from data reads them to say one, and every event about a record with rules asks for every rule.
+  private static RuleToRun FromDefault(AutomationDefault d) {
+    var run = new RuleToRun { Key = "default:" + d.Key, Name = d.Name, Default = d.Key, When = d.When, Hourly = d.Hourly,
+                              Off = d.Off, Tests = d.If };
+    foreach (var s in d.Then) { run.Steps.Add(new RuleStepToRun { Action = s.Action, Values = s.Values }); }
+    return run;
+  }
+
+  /// "Status is Waiting", "Hours in its status is at least 24" — a condition as a person reads it.
+  internal static string TestWords(AutomationSubjectBase subject, AutomationTestSpec t) {
+    return AutomationCondition.TestWordsIn(AutomationCondition.ForSubject(subject), t);
+  }
+
+  /// "When a job is placed", "Every hour" — a rule's trigger as a person reads it: its event's label.
+  internal static string WhenWords(AutomationSubjectBase subject, string when, bool hourly) {
+    if (hourly) { return Translate("Every hour"); }
+    var info = Events.Catalog().FirstOrDefault(e => e.Type == when);
+    var words = info == null ? "" : info!.Label;
+    if (words == "") { return Translate("When it happens"); }
+    // The trigger's own label, read as the middle of a sentence ("A ticket arrives" → "When a ticket arrives").
+    var trigger = words.Substring(0, 1).ToLower() + words.Substring(1);
+    return Translate($"When {trigger}");
+  }
+
+  /// What could not run as written, before it is saved — "" when it is right. Each step's action must be one this subject
+  /// offers, each value one its parameter takes; each condition one the READER may ask (`AutomationCondition.ForSubject`: a field they may
+  /// not read is not one), with an operator that fits it.
+  ///
+  /// SECURITY-INVARIANT(a-rule-asks-only-what-its-author-may-read): a condition on a field its author may not read is
+  /// refused when the rule is saved — or a rule that fires (or not) would tell them the field. Guarded by
+  /// tests/running.test.osy `a_derived_condition_offers_only_fields_the_author_may_read`.
+  internal static string RuleProblem(AutomationSubjectBase subject, string when, bool hourly, List<AutomationTestSpec> tests,
+                            List<AutomationStepSpec> steps) {
+    if (!hourly && !TriggersOf(subject).Any(e => e.Type == when)) { return "Choose when it runs."; }
+    var conditions = AutomationCondition.ForSubject(subject);
+    if (hourly && !tests.Any(t => conditions.Any(c => c.Key == t.Condition && c.Kind == ConditionKind.Hours))) {
+      return "An hourly rule asks how long something has waited — add a condition on hours.";
+    }
+    foreach (var t in tests) {
+      var c = conditions.FirstOrDefault(x => x.Key == t.Condition);
+      if (c == null) { return $"“{t.Condition}” is not something a rule here can ask."; }
+      if (!AutomationCondition.OpFits(c!.Kind, t.Op)) { return $"“{c.Label}” cannot be compared with “{t.Op.Label}”."; }
+      if (c.Kind == ConditionKind.Choice && !c.Choices().Any(x => x.Key == t.Value)) {
+        return $"Choose what “{c.Label}” is.";
+      }
+      if ((c.Kind == ConditionKind.Number || c.Kind == ConditionKind.Hours) && !IsNumber(t.Value)) {
+        return $"“{c.Label}” is compared with a number.";
+      }
+    }
+    if (steps.Count == 0) { return "A rule does something — add a step."; }
+    foreach (var s in steps) {
+      var info = Actions.Find(s.Action);
+      if (info == null || info!.Subject != subject.Record || !subject.Offers(info!)) {
+        return $"“{s.Action}” is not something a rule here can do.";
+      }
+      foreach (var p in info!.Parameters.Where(x => !x.Subject)) {
+        var v = s.Values.FirstOrDefault(x => x.Parameter == p.Name);
+        if ((v == null || v.Value == "") && !p.Optional) { return $"Choose {p.Label.ToLower()} for “{info.Label}”."; }
+        if (v != null && v.Value != "" && p.Kind == ActionParameterKind.Choice && !p.Choices.Any(c => c.Key == v.Value)) {
+          return $"“{v.Value}” is not one of the choices for {p.Label.ToLower()}.";
+        }
+      }
+      // …and every value read as the step will read it when the rule fires — a number, a date, a duration, the
+      // details of a structure and the items of a list alike.
+      var unreadable = Actions.Check(s.Action, s.Values.Where(x => x.Value != "").ToList());
+      if (unreadable != "") { return unreadable; }
+    }
+    return "";
+  }
+
+  private static bool IsNumber(string s) {
+    var t = s.Trim();
+    if (t == "") { return false; }
+    var dots = 0;
+    for (var i = 0; i < t.Length; i = i + 1) {
+      var ch = t.Substring(i, 1);
+      if (ch == ".") { dots = dots + 1; continue; }
+      if (ch == "-" && i == 0) { continue; }
+      if (!"0123456789".Contains(ch)) { return false; }
+    }
+    return dots <= 1;
+  }
+
+  /// What a trigger is stored as — the event's class: `When = On<JobPlaced>()` in an app's rule. Only an event: a rule
+  /// `On<Job>()` names a record, which nothing ever raises, so the rule would never run — refused where it is written.
+  public static string On<TEvent>() where TEvent : Event { return typeof(TEvent).FullName; }
+
+  // ── what rules can be about ──────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The record types rules can be about, by full name: each the app adds to, and each that some event is about and some
+  /// `[Action]` is done to.
+  internal static List<string> SubjectKeys() {
+    List<string> keys = [];
+    foreach (var s in App.Setting<AutomationsSetup>().Subjects) { if (!keys.Contains(s.Record)) { keys.Add(s.Record); } }
+    var catalog = Events.Catalog();
+    foreach (var a in Actions.Catalog()) {
+      var record = a.Subject;
+      if (record == "" || keys.Contains(record)) { continue; }
+      foreach (var e in catalog) {
+        if (IsTriggerOf(e, record)) { keys.Add(record); break; }
+      }
+    }
+    return keys;
+  }
+
+  /// What the app adds about `record`, or the record's own rules when it adds nothing.
+  internal static AutomationSubjectBase SubjectOf(string record) {
+    foreach (var s in App.Setting<AutomationsSetup>().Subjects) { if (s.Record == record) { return s; } }
+    return new RecordSubject { Name = record };
+  }
+
+  /// The subject `key` names — refused, naming the ones there are, when rules cannot be about it.
+  public static AutomationSubjectBase SubjectFor(string key) {
+    var keys = SubjectKeys();
+    if (keys.Contains(key)) { return SubjectOf(key); }
+    if (keys.Count == 0) {
+      throw new ValidationException("Nothing here has rules yet — a rule is about a record something happens to (an [Event]) "
+        + "and something can be done to (an [Action]).");
+    }
+    throw new ValidationException($"There are no rules about '{key}'. There are about: " + string.Join(", ", keys) + ".");
+  }
+
+  /// The first kind of record — what a page shows when it names none.
+  public static string FirstKey() {
+    var keys = SubjectKeys();
+    return keys.Count == 0 ? "" : keys[0];
+  }
+
+  /// What a person calls one of `record`'s rows — `Ticket` → "ticket", `PurchaseOrder` → "purchase order".
+  internal static string NounOf(string record) {
+    var bare = record.Contains(".") ? record.Substring(record.LastIndexOf(".") + 1) : record;
+    var words = "";
+    for (var i = 0; i < bare.Length; i = i + 1) {
+      var c = bare.Substring(i, 1);
+      if (i > 0 && c != c.ToLower()) { words = words + " "; }
+      words = words + c.ToLower();
+    }
+    return Translate(words);
+  }
+
+  /// The events rules about `subject` run on — its triggers, from the app's catalogue of events.
+  internal static List<EventInfo> TriggersOf(AutomationSubjectBase subject) {
+    var record = subject.Record;
+    List<EventInfo> triggers = [];
+    foreach (var e in Events.Catalog()) { if (IsTriggerOf(e, record)) { triggers.Add(e); } }
+    return triggers;
+  }
+
+  /// What the editor offers for `subject`: its triggers…
+  public static List<ActionChoice> TriggerChoices(string subjectKey) {
+    var subject = SubjectFor(subjectKey);
+    return TriggersOf(subject).Select(e => new ActionChoice { Key = e.Type, Label = e.Label }).ToList();
+  }
+
+  /// …and the actions a step may be — the app's `[Action]`s on its record, that it offers.
+  public static List<ActionInfo> StepChoices(string subjectKey) {
+    var subject = SubjectFor(subjectKey);
+    return Actions.Catalog().Where(a => a.Subject == subject.Record && subject.Offers(a)).ToList();
+  }
+
+  /// Whether event `e` is a trigger of rules about `record` — it is about that record type, or a type it derives from.
+  /// A rule's own run (`AutomationRan`) is never one.
+  private static bool IsTriggerOf(EventInfo e, string record) {
+    if (e.About == "" || e.About == "Entity" || e.Type == typeof(AutomationRan).FullName) { return false; }
+    return e.About == record || Records.IsA(record, e.About);
+  }
+}

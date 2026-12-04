@@ -1,0 +1,11 @@
+namespace Osysharp.Automations;
+
+/// How a condition compares. ⚠ Appended, never inserted.
+public enum ConditionOp {
+  [Label("is")] Is,
+  [Label("is not")] IsNot,
+  [Label("contains")] Contains,
+  [Label("does not contain")] DoesNotContain,
+  [Label("is at least")] AtLeast,
+  [Label("is at most")] AtMost,
+}

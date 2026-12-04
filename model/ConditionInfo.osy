@@ -1,0 +1,19 @@
+namespace Osysharp.Automations;
+
+/// A condition as the editor offers it.
+public class ConditionInfo {
+  public string Key = "";
+  public string Label = "";
+  public ConditionKind Kind;
+  public List<ActionChoice> Choices = [];
+  public List<ConditionOp> Ops = [];
+
+  /// …its conditions, with the operators each takes…
+  public static List<ConditionInfo> ListFor(string subjectKey) {
+    List<ConditionInfo> all = [];
+    foreach (var c in AutomationCondition.ForSubject(AutomationSubjectBase.SubjectFor(subjectKey))) {
+      all.Add(new ConditionInfo { Key = c.Key, Label = c.Label, Kind = c.Kind, Choices = c.Choices(), Ops = AutomationCondition.OpsFor(c.Kind) });
+    }
+    return all;
+  }
+}

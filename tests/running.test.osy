@@ -20,12 +20,12 @@ void the_apps_rule_runs_on_its_trigger_when_its_conditions_hold() {
 ///   a stale answer).
 [Test(Shop)]
 void a_rule_saved_now_runs_on_the_very_next_event() {
-  runas (Max) { Rule("Ready jobs are labelled", On<JobReady>(), [], [Step(Actions.Of(AddLabel), Set("label", "ready"))]); }
+  runas (Max) { Rule("Ready jobs are labelled", AutomationSubjectBase.On<JobReady>(), [], [Step(Actions.Of(AddLabel), Set("label", "ready"))]); }
   var job = Place("flyers");
   runas (Max) { MarkRush(Job.Single(x => x.Id == job), true); }
   Background.Settle();
   Assert.Equal("", JobOf(job).Labels);
-  runas (Max) { Rule("Changes are labelled", On<JobChanged>(), [], [Step(Actions.Of(AddLabel), Set("label", "changed"))]); }
+  runas (Max) { Rule("Changes are labelled", AutomationSubjectBase.On<JobChanged>(), [], [Step(Actions.Of(AddLabel), Set("label", "changed"))]); }
   runas (Max) { MarkRush(Job.Single(x => x.Id == job), false); }
   Background.Settle();
   Assert.Equal("changed", JobOf(job).Labels);
@@ -43,7 +43,7 @@ void a_rule_whose_conditions_do_not_hold_does_not_run() {
 [Test(Shop)]
 void rules_run_in_order_and_each_reads_what_the_one_before_did() {
   runas (Max) {
-    Rule("Recycled is labelled eco", On<JobPlaced>(), [Picked("Paper", ConditionOp.Is, Paper.Recycled.Name)],
+    Rule("Recycled is labelled eco", AutomationSubjectBase.On<JobPlaced>(), [Picked("Paper", ConditionOp.Is, Paper.Recycled.Name)],
          [Step(Actions.Of(AddLabel), Set("label", "eco"))]);
   }
   var posters = Place("posters", copies: 600);
@@ -57,9 +57,9 @@ void rules_run_in_order_and_each_reads_what_the_one_before_did() {
 [Test(Shop)]
 void two_rules_that_undo_each_other_each_run_once_and_the_loop_is_on_the_record() {
   runas (Max) {
-    Rule("Gloss goes plain", On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Gloss.Name)],
+    Rule("Gloss goes plain", AutomationSubjectBase.On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Gloss.Name)],
          [Step(Actions.Of(UsePaper), Set("paper", Paper.Plain.Name))]);
-    Rule("Plain goes gloss", On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Plain.Name)],
+    Rule("Plain goes gloss", AutomationSubjectBase.On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Plain.Name)],
          [Step(Actions.Of(UsePaper), Set("paper", Paper.Gloss.Name))]);
   }
   var cards = Place("cards", copies: 50, paper: Paper.Gloss);
@@ -79,7 +79,7 @@ void two_rules_that_undo_each_other_each_run_once_and_the_loop_is_on_the_record(
 void a_rule_runs_as_whoever_saved_it_under_their_own_rules() {
   var banner = Place("banner");
   runas (Ivy) {
-    Rule("My printing jobs are rushed", On<JobChanged>(), [Picked("Stage", ConditionOp.Is, JobStage.Printing.Name)],
+    Rule("My printing jobs are rushed", AutomationSubjectBase.On<JobChanged>(), [Picked("Stage", ConditionOp.Is, JobStage.Printing.Name)],
          [Step(Actions.Of(MarkRush), Set("rush", "true"))], layer: AutomationLayer.Personal);
     TakeJob(banner);
     MoveJob(banner, JobStage.Printing);
@@ -88,7 +88,7 @@ void a_rule_runs_as_whoever_saved_it_under_their_own_rules() {
   Assert.False(JobOf(banner).Rush);
   Assert.StartsWith("Rule “My printing jobs are rushed” (as Ivy Lund) did nothing: “Mark it a rush: yes” was not done:", Notes(banner)[0]);
   runas (Max) {
-    Rule("Ready jobs are rushed", On<JobReady>(), [], [Step(Actions.Of(MarkRush), Set("rush", "true"))]);
+    Rule("Ready jobs are rushed", AutomationSubjectBase.On<JobReady>(), [], [Step(Actions.Of(MarkRush), Set("rush", "true"))]);
   }
   runas (Ivy) { MoveJob(banner, JobStage.Ready); }
   Background.Settle();
@@ -101,7 +101,7 @@ void a_rule_runs_as_whoever_saved_it_under_their_own_rules() {
 void nothing_but_an_action_can_be_a_step() {
   runas (Max) {
     var ex = Assert.Throws<ValidationException>(() =>
-      Rule("Place another", On<JobPlaced>(), [], [new AutomationStepSpec { Action = "AutomationsKitTests.PlaceJob" }]));
+      Rule("Place another", AutomationSubjectBase.On<JobPlaced>(), [], [new AutomationStepSpec { Action = "AutomationsKitTests.PlaceJob" }]));
     Assert.Equal("“AutomationsKitTests.PlaceJob” is not something a rule here can do.", ex.Message);
   }
 }
@@ -112,13 +112,13 @@ void a_rule_that_could_not_run_as_written_is_refused_when_saved() {
     Assert.Equal("Choose when it runs.",
       Assert.Throws<ValidationException>(() => Rule("x", "Nope", [], [Step(Actions.Of(AddLabel), Set("label", "a"))])).Message);
     Assert.Equal("A rule does something — add a step.",
-      Assert.Throws<ValidationException>(() => Rule("x", On<JobPlaced>(), [], [])).Message);
+      Assert.Throws<ValidationException>(() => Rule("x", AutomationSubjectBase.On<JobPlaced>(), [], [])).Message);
     Assert.Equal("Choose label for “Add a label”.",
-      Assert.Throws<ValidationException>(() => Rule("x", On<JobPlaced>(), [], [Step(Actions.Of(AddLabel))])).Message);
+      Assert.Throws<ValidationException>(() => Rule("x", AutomationSubjectBase.On<JobPlaced>(), [], [Step(Actions.Of(AddLabel))])).Message);
     Assert.Equal("An hourly rule asks how long something has waited — add a condition on hours.",
       Assert.Throws<ValidationException>(() => Rule("x", "", [], [Step(Actions.Of(AddLabel), Set("label", "a"))], hourly: true)).Message);
     Assert.Equal("“Copies” cannot be compared with “contains”.",
-      Assert.Throws<ValidationException>(() => Rule("x", On<JobPlaced>(), [Picked("Copies", ConditionOp.Contains, "5")],
+      Assert.Throws<ValidationException>(() => Rule("x", AutomationSubjectBase.On<JobPlaced>(), [Picked("Copies", ConditionOp.Contains, "5")],
         [Step(Actions.Of(AddLabel), Set("label", "a"))])).Message);
   }
 }
@@ -127,8 +127,8 @@ void a_rule_that_could_not_run_as_written_is_refused_when_saved() {
 [Test(Shop)]
 void a_persons_rules_are_their_own_and_only_the_manager_keeps_the_teams() {
   runas (Ivy) {
-    Rule("Mine", On<JobPlaced>(), [], [Step(Actions.Of(AddLabel), Set("label", "ivy"))], layer: AutomationLayer.Personal);
-    Assert.Throws<Exception>(() => Rule("Everyone's", On<JobPlaced>(), [], [Step(Actions.Of(AddLabel), Set("label", "all"))]));
+    Rule("Mine", AutomationSubjectBase.On<JobPlaced>(), [], [Step(Actions.Of(AddLabel), Set("label", "ivy"))], layer: AutomationLayer.Personal);
+    Assert.Throws<Exception>(() => Rule("Everyone's", AutomationSubjectBase.On<JobPlaced>(), [], [Step(Actions.Of(AddLabel), Set("label", "all"))]));
   }
   runas (Otto) { Assert.Equal(0, AutomationRule.Count()); }
   runas (Max) { Assert.Equal(0, AutomationRule.Count()); }
@@ -142,17 +142,17 @@ void a_persons_rules_are_their_own_and_only_the_manager_keeps_the_teams() {
 [Test(Shop)]
 void a_derived_condition_offers_only_fields_the_author_may_read() {
   runas (Ivy) {
-    var asks = ConditionChoices(Jobs()).Select(c => c.Key).ToList();
+    var asks = ConditionInfo.ListFor(Jobs()).Select(c => c.Key).ToList();
     Assert.Contains("Copies", asks);
     Assert.Contains("Paper", asks);
     Assert.DoesNotContain("Cost", asks);
     Assert.DoesNotContain("LedgerRef", asks);
     Assert.Equal("“Cost” is not something a rule here can ask.",
-      Assert.Throws<ValidationException>(() => Rule("Costly", On<JobPlaced>(), [Picked("Cost", ConditionOp.AtLeast, "100")],
+      Assert.Throws<ValidationException>(() => Rule("Costly", AutomationSubjectBase.On<JobPlaced>(), [Picked("Cost", ConditionOp.AtLeast, "100")],
         [Step(Actions.Of(AddLabel), Set("label", "costly"))], layer: AutomationLayer.Personal)).Message);
   }
   runas (Max) {
-    var asks = ConditionChoices(Jobs()).Select(c => c.Key).ToList();
+    var asks = ConditionInfo.ListFor(Jobs()).Select(c => c.Key).ToList();
     Assert.Contains("Cost", asks);
     Assert.DoesNotContain("LedgerRef", asks);
   }
@@ -179,13 +179,13 @@ void a_steps_values_are_read_as_the_run_will_read_them_before_it_is_kept() {
   var until = new ActionValue { Parameter = "until", Value = "2026-11-02" };
   var reasons = new ActionValue { Parameter = "reasons", Value = "[\"paper\", \"ink\"]" };
   Assert.Equal("Until is a date, written 2026-09-04 — “next tuesday” is not.",
-    StepValuesProblem(hold, [new ActionValue { Parameter = "until", Value = "next tuesday" }, reasons]));
+    AutomationRule.StepValuesProblem(hold, [new ActionValue { Parameter = "until", Value = "next tuesday" }, reasons]));
   Assert.Contains("Reasons is not written as it should be",
-    StepValuesProblem(hold, [until, new ActionValue { Parameter = "reasons", Value = "paper" }]));
+    AutomationRule.StepValuesProblem(hold, [until, new ActionValue { Parameter = "reasons", Value = "paper" }]));
   Assert.Equal("Days of grace is a whole number — “two” is not.",
-    StepValuesProblem(hold, [until, reasons, new ActionValue { Parameter = "grace", Value = "two" }]));
-  Assert.Equal("Choose reasons for “Hold it”.", StepValuesProblem(hold, [until]));
+    AutomationRule.StepValuesProblem(hold, [until, reasons, new ActionValue { Parameter = "grace", Value = "two" }]));
+  Assert.Equal("Choose reasons for “Hold it”.", AutomationRule.StepValuesProblem(hold, [until]));
   // …and what WILL run is accepted — the optional one left out, or given.
-  Assert.Equal("", StepValuesProblem(hold, [until, reasons]));
-  Assert.Equal("", StepValuesProblem(hold, [until, reasons, new ActionValue { Parameter = "grace", Value = "2" }]));
+  Assert.Equal("", AutomationRule.StepValuesProblem(hold, [until, reasons]));
+  Assert.Equal("", AutomationRule.StepValuesProblem(hold, [until, reasons, new ActionValue { Parameter = "grace", Value = "2" }]));
 }

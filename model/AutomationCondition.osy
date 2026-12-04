@@ -1,0 +1,122 @@
+namespace Osysharp.Automations;
+
+/// One thing a rule may ask of a record — "Priority", "Hours in its status". The record's own fields are offered by
+/// themselves (`FieldCondition`); a condition the app COMPUTES is a class of its own:
+/// `new TagsAre { Key = "tags", Label = "Tags", Kind = ConditionKind.Text }`.
+public class AutomationCondition {
+  /// What a rule stores it by — a field's name, or lower case, digits, `.`, `-` and `_`; renaming it leaves rules naming
+  /// the old key saying so.
+  public string Key = "";
+  /// What a person reads — "Status".
+  public string Label = "";
+  public ConditionKind Kind = ConditionKind.Choice;
+  /// For a choice: what it can be — each one's stored key and what it reads as.
+  public virtual List<ActionChoice> Choices() { return []; }
+  /// The record's value — a choice's key, the words, a number in invariant form. Read as the app.
+  public virtual string Value(Entity record) { return ""; }
+  /// For yes or no: whether it is so of the record. Read as the app.
+  public virtual bool Is(Entity record) { return false; }
+  /// For hours: when the clock started — none when it has not.
+  public virtual DateTime? Since(Entity record) { return null; }
+
+  /// Whether every condition holds on `record` at `now`, against the conditions in hand.
+  internal static bool HoldsAt(List<AutomationCondition> conditions, List<AutomationTestSpec> tests, Entity record, DateTime now) {
+    foreach (var t in tests) {
+      var c = conditions.FirstOrDefault(x => x.Key == t.Condition);
+      if (c == null || !HoldsOne(c!, t, record, now)) { return false; }
+    }
+    return true;
+  }
+
+  private static bool HoldsOne(AutomationCondition c, AutomationTestSpec t, Entity record, DateTime now) {
+    if (c.Kind == ConditionKind.Hours) {
+      var since = c.Since(record);
+      if (since == null) { return false; }
+      var hours = (now - since.Value).TotalHours;
+      var want = Convert.ToDecimal(t.Value);
+      if (t.Op == ConditionOp.AtLeast) { return (decimal)hours >= want; }
+      if (t.Op == ConditionOp.AtMost) { return (decimal)hours <= want; }
+      return Math.Floor((decimal)hours) == want;
+    }
+    if (c.Kind == ConditionKind.Flag) {
+      var want = t.Value == "true";
+      return t.Op == ConditionOp.IsNot ? c.Is(record) != want : c.Is(record) == want;
+    }
+    var value = c.Value(record);
+    if (c.Kind == ConditionKind.Number) {
+      if (value.Trim() == "") { return false; }
+      var have = Convert.ToDecimal(value);
+      var want = Convert.ToDecimal(t.Value);
+      if (t.Op == ConditionOp.AtLeast) { return have >= want; }
+      if (t.Op == ConditionOp.AtMost) { return have <= want; }
+      return have == want;
+    }
+    if (c.Kind == ConditionKind.Text) {
+      var have = value.ToLower();
+      var want = t.Value.ToLower();
+      if (t.Op == ConditionOp.Contains) { return have.Contains(want); }
+      if (t.Op == ConditionOp.DoesNotContain) { return !have.Contains(want); }
+      if (t.Op == ConditionOp.IsNot) { return have != want; }
+      return have == want;
+    }
+    return t.Op == ConditionOp.IsNot ? value != t.Value : value == t.Value;
+  }
+
+  /// `AutomationSubjectBase.TestWords`, against conditions already in hand — a page saying many reads them once.
+  internal static string TestWordsIn(List<AutomationCondition> conditions, AutomationTestSpec t) {
+    var c = conditions.FirstOrDefault(x => x.Key == t.Condition);
+    if (c == null) { return t.Condition + " (no longer offered)"; }
+    var value = t.Value;
+    if (c.Kind == ConditionKind.Choice) {
+      var choice = c.Choices().FirstOrDefault(x => x.Key == t.Value);
+      value = choice != null ? choice.Label : t.Value;
+    } else if (c.Kind == ConditionKind.Flag) {
+      var flag = c.Label;
+      return t.Value == "true" ? flag : Translate($"{flag}: no");
+    } else if (c.Kind == ConditionKind.Text) {
+      value = "“" + t.Value + "”";
+    }
+    var label = c.Label;
+    var op = t.Op.Label;
+    return Translate($"{label} {op} {value}");
+  }
+
+  /// Whether `op` compares a condition of `kind`.
+  internal static bool OpFits(ConditionKind kind, ConditionOp op) {
+    if (kind == ConditionKind.Choice || kind == ConditionKind.Flag) { return op == ConditionOp.Is || op == ConditionOp.IsNot; }
+    if (kind == ConditionKind.Text) { return op != ConditionOp.AtLeast && op != ConditionOp.AtMost; }
+    return op == ConditionOp.Is || op == ConditionOp.AtLeast || op == ConditionOp.AtMost;
+  }
+
+  /// The operators a condition of `kind` offers, in the order a person reads them.
+  internal static List<ConditionOp> OpsFor(ConditionKind kind) {
+    return ConditionOp.Members.Where(o => OpFits(kind, o)).ToList();
+  }
+
+  /// What a rule may ask of `subject`'s records, as the READER may read them: each of the record's own fields they may read
+  /// (never one marked `[NotInRules]`), then the conditions the app computes — one with a field's name in its place. Asking
+  /// the fields costs no statement (a reference's rows are read only when a person picks from them).
+  internal static List<AutomationCondition> ForSubject(AutomationSubjectBase subject) {
+    List<AutomationCondition> all = [];
+    var record = subject.Record;
+    foreach (var f in Records.Fields(record)) {
+      all.Add(new FieldCondition { Key = f.Name, Label = f.Label, Kind = KindOf(f.Kind), Record = record, Field = f.Name,
+                                   Offered = f.Choices, Reference = f.Target != "" });
+    }
+    foreach (var c in subject.Conditions()) {
+      var key = c.Key;
+      var at = all.FindIndex(x => x.Key == key);
+      if (at >= 0) { all.RemoveAt(at); all.Insert(at, c); } else { all.Add(c); }
+    }
+    return all;
+  }
+
+  /// How a field is compared in a rule.
+  private static ConditionKind KindOf(RecordFieldKind kind) {
+    if (kind == RecordFieldKind.Text) { return ConditionKind.Text; }
+    if (kind == RecordFieldKind.Number) { return ConditionKind.Number; }
+    if (kind == RecordFieldKind.Flag) { return ConditionKind.Flag; }
+    if (kind == RecordFieldKind.Time) { return ConditionKind.Hours; }
+    return ConditionKind.Choice;
+  }
+}

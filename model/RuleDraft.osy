@@ -1,0 +1,16 @@
+namespace Osysharp.Automations;
+
+/// A rule as the editor holds it.
+public class RuleDraft {
+  public Guid? Id;
+  public string Subject = "";
+  public string Name = "";
+  public AutomationLayer Layer = AutomationLayer.Team;
+  public string When = "";
+  public bool Hourly;
+  public bool Off;
+  /// The app's rule this copy replaces — "" for a rule of its own.
+  public string Replaces = "";
+  public List<AutomationTestSpec> Tests = [];
+  public List<AutomationStepSpec> Steps = [];
+}

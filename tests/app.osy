@@ -6,7 +6,7 @@ app AutomationsKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
   use Osysharp.Identity@0;
-  use Osysharp.Automations@0;
+  use Osysharp.Automations@1;
   use Osysharp.Workflow;
   use Osysharp.Ui;
 }

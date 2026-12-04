@@ -71,6 +71,6 @@ ActionValue Set(string parameter, string value) { return new ActionValue { Param
 /// A rule of the team's or one person's, saved as whoever runs it.
 Guid Rule(string name, string when, List<AutomationTestSpec> tests, List<AutomationStepSpec> steps,
           AutomationLayer layer = AutomationLayer.Team, bool hourly = false) {
-  return SaveRule(new RuleDraft { Subject = Jobs(), Name = name, Layer = layer, When = when, Hourly = hourly,
+  return AutomationRule.Save(new RuleDraft { Subject = Jobs(), Name = name, Layer = layer, When = when, Hourly = hourly,
                                   Tests = tests, Steps = steps });
 }

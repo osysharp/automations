@@ -1,0 +1,19 @@
+namespace Osysharp.Automations;
+
+/// One condition of a rule — all must hold.
+[Authority(Extensible)]
+public entity AutomationTest {
+  [Required] AutomationRule Rule;
+  int Position;
+  /// A condition's key — a field's name, or one the app computes.
+  [Required, MaxLength(80)] string Condition;
+  ConditionOp Op;
+  [MaxLength(500)] string Value = "";
+  /// "Status is Waiting" — as it read when chosen, so one whose condition or choice has gone can say what it was.
+  [MaxLength(300)] string Label = "";
+  security {
+    allow read when RunsAutomations where Rule.Layer == AutomationLayer.Team || Rule.Owner == user;
+    allow create, update, delete when RunsAutomations where Rule.Layer == AutomationLayer.Personal && Rule.Owner == user;
+    allow create, update, delete when ManagesAutomations where Rule.Layer == AutomationLayer.Team;
+  }
+}

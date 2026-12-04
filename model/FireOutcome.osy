@@ -1,0 +1,11 @@
+namespace Osysharp.Automations;
+
+/// How a rule's run ended. ⚠ Appended, never inserted.
+public enum FireOutcome {
+  /// Every step was done.
+  [Label("Done")] Done,
+  /// A step was refused — by the action, or by the rules of the person it ran as; the steps after it did not run.
+  [Label("Refused")] Refused,
+  /// It did not run: it would have run again in a chain it had started, or the chain was too long.
+  [Label("Stopped")] Stopped,
+}

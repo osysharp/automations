@@ -1,0 +1,38 @@
+namespace Osysharp.Automations;
+
+// KEEPING THE RULES — what the rules page shows and every change it makes. Each runs on the server, as the person on the
+// page: what they may read and change is the rules' own security, never this file's.
+
+/// One rule as the list shows it.
+public class RuleLine {
+  /// "default:<key>" or "rule:<id>".
+  public string Key = "";
+  public string Name = "";
+  /// Whose — the app's, the team's, yours.
+  public string Whose = "";
+  /// "When a job is placed", "Every hour".
+  public string When = "";
+  /// "Status is Waiting · Hours in its status is at least 24".
+  public string If = "";
+  /// "Set rush: Today · Tell the lead".
+  public string Then = "";
+  /// What is true of it now — "The team's copy replaces it", "Your copy replaces it on yours", "Locked", "Off",
+  /// "The app's rule has changed since this copy".
+  public List<string> Notes = [];
+  /// The app's rule it is, or replaces.
+  public string Default = "";
+  public Guid? Row;
+  public AutomationLayer? Layer;
+  public bool Off;
+  public bool Locked;
+  /// What the reader may do with it.
+  public bool MayEdit;
+  public bool MayCopyForTeam;
+  public bool MayCopyForMe;
+  public bool MayRestore;
+  public bool MayLock;
+  public bool MayMove;
+  /// A copy of one of the app's rules (shown under it), and an app's rule a copy replaces for the reader's team or theirs.
+  public bool IsCopy;
+  public bool Replaced;
+}

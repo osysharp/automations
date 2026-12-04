@@ -1,0 +1,24 @@
+namespace Osysharp.Automations;
+
+/// One of the app's own rules, declared in code — it keeps the app's updates until somebody copies it to change it.
+///
+///     new AutomationDefault {
+///       Key = "rush-weekend", Name = "Weekend orders are rushed", When = On<JobPlaced>(),
+///       If = [Test(j => j.Weekend, Is, true)],          // in the subject's `Defaults()` — field and value checked
+///       Then = [Run(j => SetRush(j, Rush.High))],        // the action called — every argument checked
+///     }
+public class AutomationDefault {
+  /// Its identity — what a copy replaces, and a lock locks. Never reused for another rule.
+  public string Key = "";
+  public string Name = "";
+  /// The event it runs on (`On<JobPlaced>()`) — or none, with `Hourly`.
+  public string When = "";
+  /// Checked by the hourly clock instead of on an event, on what the subject is `Watching()`.
+  public bool Hourly;
+  public List<AutomationTestSpec> If = [];
+  public List<AutomationStepSpec> Then = [];
+  /// The app's own lock: no copy may replace it.
+  public bool Locked;
+  /// Shipped switched off — the team switches it on by copying it.
+  public bool Off;
+}

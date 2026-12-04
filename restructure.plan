@@ -1,0 +1,564 @@
+# restructure.plan — Osysharp.Automations
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 100 declarations: 60 given a home (2 as instance members, 1 beside their type), 0 tied, 0 with no home, 40 stay.
+# names: 17 renamed, 0 need a name, 42 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour      app
+
+## docs — 2 pages read, 5 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/automations-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/automations-kit.md:34
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/automations-kit.md:45
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/automations-kit.md:47
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/automations-kit.md:53
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/automations-kit.md:61
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/automations-kit.md:68
+# left untouched, does not parse as Osy#: README.md:12
+# left untouched, does not parse as Osy#: README.md:17
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:153: DraftOf
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:154: DraftOf
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:156: SaveRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:158: DraftOf
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:162: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:163: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:165: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:167: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:169: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:171: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:173: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:175: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:177: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:179: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:181: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:183: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:185: FireSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:188: LockRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:189: LockRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:251: RowLine
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:252: RowLine
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:256: RowLine
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:261: RuleLines
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:262: RuleLines
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:265: RuleLines
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:266: RowLine
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:302: SaveRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:303: SaveRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:306: SaveRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:309: SaveRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:312: SaveRule
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:317: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:318: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:319: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:321: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:322: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:325: StepWordsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:326: StepWordsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:328: StepWordsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:331: SubjectFor
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:332: SubjectFor
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:335: SubjectFor
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:340: TestWordsIn
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:341: TestWordsIn
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:344: TestWordsIn
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:347: TestWordsIn
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:349: TestWordsIn
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:352: WhenWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:353: WhenWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:355: WhenWords
+# ../../Apps/harbour/locales/ar.Osysharp.Automations.osy:357: WhenWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1751: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1812: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1961: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1962: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1964: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1966: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1968: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1970: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1972: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1974: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1976: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1978: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1980: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1982: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1984: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1986: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1988: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1990: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1992: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1994: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1996: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1998: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2000: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2002: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2004: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2006: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2008: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2010: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2012: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2014: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2016: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2018: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2020: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2022: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2024: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2026: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2028: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2030: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2032: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2034: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2036: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2038: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2040: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2042: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2044: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2046: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2048: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2050: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2052: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2054: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2056: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2058: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2060: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2062: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2064: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2066: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2068: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2070: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2072: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2074: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2076: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2233: StepWords
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:224: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:225: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:226: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:228: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:229: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:232: ConditionsOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:234: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:153: DraftOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:154: DraftOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:156: SaveRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:158: DraftOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:162: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:163: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:165: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:167: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:169: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:171: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:173: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:175: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:177: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:179: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:181: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:183: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:185: FireSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:188: LockRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:189: LockRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:251: RowLine
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:252: RowLine
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:256: RowLine
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:261: RuleLines
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:262: RuleLines
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:265: RuleLines
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:266: RowLine
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:302: SaveRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:303: SaveRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:306: SaveRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:309: SaveRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:312: SaveRule
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:317: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:318: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:319: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:321: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:322: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:325: StepWordsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:326: StepWordsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:328: StepWordsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:331: SubjectFor
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:332: SubjectFor
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:335: SubjectFor
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:340: TestWordsIn
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:341: TestWordsIn
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:344: TestWordsIn
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:347: TestWordsIn
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:349: TestWordsIn
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:352: WhenWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:353: WhenWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:355: WhenWords
+# ../../Apps/harbour/locales/sv.Osysharp.Automations.osy:357: WhenWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1751: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1812: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1961: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1962: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1964: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1966: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1968: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1970: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1972: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1974: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1976: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1978: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1980: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1982: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1984: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1986: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1988: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1990: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1992: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1994: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1996: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1998: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2000: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2002: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2004: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2006: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2008: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2010: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2012: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2014: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2016: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2018: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2020: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2022: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2024: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2026: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2028: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2030: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2032: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2034: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2036: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2038: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2040: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2042: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2044: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2046: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2048: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2050: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2052: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2054: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2056: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2058: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2060: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2062: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2064: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2066: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2068: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2070: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2072: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2074: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2076: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2233: StepWords
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:224: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:225: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:226: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:228: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:229: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:232: ConditionsOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:234: ConditionsOf
+# ../../Apps/harbour/model/inbox/inbox.osy:72: On
+# ../../Apps/harbour/model/language-and-search/language.osy:5: On
+# ../../Apps/harbour/model/look/frame.osy:210: On
+# ../../Apps/harbour/model/look/frame.osy:224: On
+# ../../Apps/harbour/model/tickets/ticket.osy:187: On
+# ../../Apps/harbour/model/tickets/tickets.osy:10: On
+# ../../Apps/harbour/model/tickets/tickets.osy:115: On
+# ../../Apps/harbour/model/tickets/tickets.osy:12: On
+# ../../Apps/harbour/model/tickets/workflow.osy:4: On
+# ../../Apps/harbour/model/tickets/workflow.osy:57: On
+# ../../Apps/harbour/tests/fields.test.osy:282: On
+# ../../Apps/harbour/tests/fields.test.osy:605: On
+# ../../Apps/harbour/tests/language-and-search.test.osy:229: On
+# ../../Apps/harbour/tests/language-and-search.test.osy:288: On
+# ../../Apps/harbour/tests/languages/ar.test.osy:273: On
+# ../../Apps/harbour/tests/languages/sv.test.osy:78: On
+# ../../Apps/harbour/tests/portal.test.osy:26: On
+# ../../Apps/harbour/tests/portal.test.osy:27: On
+# ../../Apps/harbour/tests/privacy.test.osy:149: On
+# ../../Apps/harbour/tests/relations.test.osy:338: On
+# ../../Docs/reference/ui/automations-kit.md:16: FireSentence
+# README.md:46: On
+# model/AutomationsSetup.osy:218: On
+# model/Editing.osy:207: RulesFor
+# package.osy:13: On
+
+## homes — name, kind, home, as; why; how many references name it
+ChoicesOf                   function  -> StepParamDraft      static              # pinned · 1 reference in 1 file
+ConditionChoices            function  -> ConditionInfo       static              # pinned · 3 references in 2 files
+ConditionsOf                function  -> AutomationCondition static              # returns its type · 8 references in 3 files
+CopyRule                    function  -> AutomationRule      static              # pinned · 11 references in 3 files
+DraftOf                     function  -> AutomationRule      static              # its users · 5 references in 4 files
+Fingerprint                 function  -> AutomationRule      static              # its users · 2 references in 1 file
+FireSentence                function  -> AutomationFire      instance (fire)     # first parameter · 4 references in 4 files
+FirstSubject                function  -> AutomationSubjectBase static              # pinned · 1 reference in 1 file
+FromDefault                 function  -> AutomationSubjectBase static              # its users · 1 reference in 1 file
+FromRow                     function  -> AutomationRule      instance (r)        # first parameter · 4 references in 1 file
+Holds                       function  -> AutomationSubjectBase static              # names it most · 1 reference in 1 file
+HoldsAt                     function  -> AutomationCondition static              # names it most · 3 references in 1 file
+HoldsOne                    function  -> AutomationCondition static              # names it most · 1 reference in 1 file
+IsLocked                    function  -> AutomationRule      static              # its users · 1 reference in 1 file
+IsNumber                    function  -> AutomationSubjectBase static              # its users · 1 reference in 1 file
+IsTriggerOf                 function  -> AutomationRan       static              # names it most · 2 references in 1 file
+KeepsTeamRules              function  -> AutomationRule      static              # pinned · 1 reference in 1 file
+KindOf                      function  -> AutomationCondition static              # its users · 1 reference in 1 file
+ListWords                   function  -> AutomationRule      static              # pinned · 1 reference in 1 file
+LockRule                    function  -> AutomationLock      static              # names it most · 5 references in 3 files
+MoveRule                    function  -> AutomationRule      static              # names it most · 1 reference in 1 file
+NewFire                     function  -> AutomationFire      static              # returns its type · 2 references in 1 file
+NounOf                      function  -> AutomationSubjectBase static              # pinned · 3 references in 3 files
+On                          function  -> AutomationSubjectBase static              # pinned · 28 references in 6 files
+OpFits                      function  -> AutomationCondition static              # pinned · 2 references in 1 file
+OpsFor                      function  -> AutomationCondition static              # pinned · 1 reference in 1 file
+RecentFires                 function  -> AutomationFire      static              # names it most · 1 reference in 1 file
+RemoveRule                  function  -> AutomationRule      static              # pinned · 4 references in 3 files
+RowLine                     function  -> AutomationRule      static              # its users · 4 references in 1 file
+RuleLines                   function  -> AutomationRule      static              # names it most · 8 references in 3 files
+RulePartsOf                 function  -> AutomationRule      static              # names it most · 2 references in 2 files
+RuleProblem                 function  -> AutomationSubjectBase static              # names it most · 1 reference in 1 file
+RulesFor                    function  -> AutomationSubjectBase static              # names it most · 3 references in 2 files
+RulesFrom                   function  -> AutomationSubjectBase static              # names it most · 2 references in 2 files
+RunRule                     function  -> AutomationFire      static              # its users · 2 references in 1 file
+SaveRule                    function  -> AutomationRule      static              # names it most · 7 references in 5 files
+StartTheHourlyClock         function  -> AutomationWatch     static              # names it most · used by [OnStart]
+StepChoices                 function  -> AutomationSubjectBase static              # pinned · 1 reference in 1 file
+StepDraftsFor               function  -> StepParamDraft      static              # pinned · 1 reference in 1 file
+StepLine                    function  -> AutomationRule      static              # pinned · 1 reference in 1 file
+StepValuesOf                function  -> StepParamDraft      static              # pinned · 1 reference in 1 file
+StepValuesProblem           function  -> AutomationRule      static              # pinned · 7 references in 2 files
+StepWords                   function  -> AutomationRule      static              # pinned · 4 references in 3 files
+StepWordsOf                 function  -> AutomationRule      static              # its users · 1 reference in 1 file
+Stop                        function  -> AutomationFire      static              # pinned · 2 references in 1 file
+SubjectFor                  function  -> AutomationSubjectBase static              # returns its type · 11 references in 3 files
+SubjectKeys                 function  -> AutomationSubjectBase static              # its users · 2 references in 1 file
+SubjectOf                   function  -> AutomationSubjectBase static              # returns its type · 3 references in 2 files
+SweepAutomations            function  -> AutomationFire      static              # names it most · 1 reference in 1 file
+SwitchRule                  function  -> AutomationRule      static              # names it most · 3 references in 2 files
+TestLine                    function  -> AutomationRule      static              # pinned · 1 reference in 1 file
+TestWords                   function  -> AutomationSubjectBase static              # names it most · 1 reference in 1 file
+TestWordsIn                 function  -> AutomationCondition static              # names it most · 4 references in 2 files
+TriggerChoices              function  -> AutomationSubjectBase static              # pinned · 1 reference in 1 file
+TriggersOf                  function  -> AutomationSubjectBase static              # names it most · 2 references in 2 files
+ValuesOf                    function  -> AutomationRule      static              # its users · 2 references in 2 files
+ValuesText                  function  -> AutomationRule      static              # its users · 1 reference in 1 file
+WhenWords                   function  -> AutomationSubjectBase static              # names it most · 2 references in 1 file
+WordsOf                     function  -> AutomationFire      static              # its users · 3 references in 1 file
+
+## beside — a workflow stays its own type, in its tracked entity's file
+AutomationClock             workflow  -> AutomationWatch     # it tracks AutomationWatch; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+FireOutcome                 enum      -> model/FireOutcome.osy       # from model/AutomationFire.osy
+AutomationRan               class     -> model/AutomationRan.osy     # from model/AutomationFire.osy
+AutomationWatchState        enum      -> model/AutomationWatchState.osy # from model/AutomationFire.osy
+AutomationWatch             entity    -> model/AutomationWatch.osy   # from model/AutomationFire.osy
+AutomationClock             workflow  -> model/AutomationWatch.osy   # from model/AutomationFire.osy
+AutomationLayer             enum      -> model/AutomationLayer.osy   # from model/AutomationRule.osy
+AutomationTest              entity    -> model/AutomationTest.osy    # from model/AutomationRule.osy
+AutomationStep              entity    -> model/AutomationStep.osy    # from model/AutomationRule.osy
+AutomationLock              entity    -> model/AutomationLock.osy    # from model/AutomationRule.osy
+RuleToRun                   class     -> model/RuleToRun.osy         # from model/AutomationRule.osy
+RuleStepToRun               class     -> model/RuleStepToRun.osy     # from model/AutomationRule.osy
+SavedRules                  class     -> model/SavedRules.osy        # from model/AutomationRule.osy
+RuleParts                   class     -> model/RuleParts.osy         # from model/AutomationRule.osy
+AutomationSettingsSections  class     -> model/AutomationSettingsSections.osy # from model/AutomationRules.osy
+StepParamDraft              class     -> model/StepParamDraft.osy    # from model/AutomationRules.osy
+AutomationSubjectBase       class     -> model/AutomationSubjectBase.osy # from model/AutomationsSetup.osy
+AutomationSubject           class     -> model/AutomationSubject.osy # from model/AutomationsSetup.osy
+RecordSubject               class     -> model/RecordSubject.osy     # from model/AutomationsSetup.osy
+ConditionKind               enum      -> model/ConditionKind.osy     # from model/AutomationsSetup.osy
+ConditionOp                 enum      -> model/ConditionOp.osy       # from model/AutomationsSetup.osy
+AutomationCondition         class     -> model/AutomationCondition.osy # from model/AutomationsSetup.osy
+FieldCondition              class     -> model/FieldCondition.osy    # from model/AutomationsSetup.osy
+AutomationDefault           class     -> model/AutomationDefault.osy # from model/AutomationsSetup.osy
+AutomationTestSpec          class     -> model/AutomationTestSpec.osy # from model/AutomationsSetup.osy
+AutomationStepSpec          class     -> model/AutomationStepSpec.osy # from model/AutomationsSetup.osy
+RuleLine                    class     -> model/RuleLine.osy          # from model/Editing.osy
+RuleDraft                   class     -> model/RuleDraft.osy         # from model/Editing.osy
+ConditionInfo               class     -> model/ConditionInfo.osy     # from model/Editing.osy
+FireLine                    class     -> model/FireLine.osy          # from model/Editing.osy
+
+## stays
+AutomationCondition         class     # a class with behaviour stays its own type
+AutomationDefault           class     # kept a type of its own: your `keep` line
+AutomationFire              entity    # a type of its own
+AutomationLayer             enum      # an enum keeps its name and place (it may type a stored field)
+AutomationLock              entity    # a type of its own
+AutomationRan               class     # a class with behaviour stays its own type
+AutomationRule              entity    # a type of its own
+AutomationRules             component # a type of its own
+AutomationSettingsSections  class     # a class with behaviour stays its own type
+AutomationStep              entity    # a type of its own
+AutomationStepSpec          class     # kept a type of its own: your `keep` line
+AutomationSubject           class     # a class with behaviour stays its own type
+AutomationSubjectBase       class     # a class with behaviour stays its own type
+AutomationTest              entity    # a type of its own
+AutomationTestSpec          class     # kept a type of its own: your `keep` line
+AutomationWatch             entity    # a type of its own
+AutomationWatchState        enum      # an enum keeps its name and place (it may type a stored field)
+AutomationsSettings         component # a type of its own
+AutomationsSetup            class     # its full name is a stored key — `Osysharp.Automations.AutomationsSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+ConditionInfo               class     # a class the plan gives members stays its own type
+ConditionKind               enum      # an enum keeps its name and place (it may type a stored field)
+ConditionOp                 enum      # an enum keeps its name and place (it may type a stored field)
+FieldCondition              class     # a class with behaviour stays its own type
+FireLine                    class     # kept a type of its own: your `keep` line
+FireOutcome                 enum      # an enum keeps its name and place (it may type a stored field)
+ManagesAutomations          policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ParamInput                  component # a type of its own
+RecordSubject               class     # kept a type of its own: your `keep` line
+RuleDraft                   class     # kept a type of its own: your `keep` line
+RuleLine                    class     # kept a type of its own: your `keep` line
+RuleParts                   class     # kept a type of its own: your `keep` line
+RuleRow                     component # a type of its own
+RuleStepToRun               class     # kept a type of its own: your `keep` line
+RuleToRun                   class     # kept a type of its own: your `keep` line
+RuleTriggers                function  # `[Interest]` on `RunRules` reads it beside its handler; it stays with it
+RunRules                    function  # `[Interest]` keeps it a top-level function: a class's member may not carry it
+RunsAutomations             policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+SavedRules                  class     # kept a type of its own: your `keep` line
+SavedRulesOf                function  # `[OncePerDelivery]` keeps it a top-level function: a class's member may not carry it
+StepParamDraft              class     # a class the plan gives members stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ChoicesOf
+Fingerprint
+FromDefault
+HoldsOne
+IsLocked
+IsNumber
+KindOf
+ListWords
+NewFire
+RowLine
+StepWordsOf
+SubjectKeys
+TriggersOf
+ValuesOf
+ValuesText
+WordsOf
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+RuleRow                     # drawn only by AutomationRules
+ParamInput                  # drawn only by AutomationRules
+
+## pins
+pin ChoicesOf -> StepParamDraft
+pin ConditionChoices -> ConditionInfo
+pin CopyRule -> AutomationRule
+pin FirstSubject -> AutomationSubjectBase
+pin KeepsTeamRules -> AutomationRule
+pin ListWords -> AutomationRule
+pin NounOf -> AutomationSubjectBase
+pin On -> AutomationSubjectBase
+pin OpFits -> AutomationCondition
+pin OpsFor -> AutomationCondition
+pin RemoveRule -> AutomationRule
+pin StepChoices -> AutomationSubjectBase
+pin StepDraftsFor -> StepParamDraft
+pin StepLine -> AutomationRule
+pin StepValuesOf -> StepParamDraft
+pin StepValuesProblem -> AutomationRule
+pin StepWords -> AutomationRule
+pin Stop -> AutomationFire
+pin TestLine -> AutomationRule
+pin TriggerChoices -> AutomationSubjectBase
+keep AutomationDefault
+keep AutomationStepSpec
+keep AutomationTestSpec
+keep FireLine
+keep RecordSubject
+keep RuleDraft
+keep RuleLine
+keep RuleParts
+keep RuleStepToRun
+keep RuleToRun
+keep SavedRules
+private Fingerprint
+private FromDefault
+private HoldsOne
+private IsLocked
+private IsNumber
+private KindOf
+private RowLine
+private StepWordsOf
+private ValuesOf
+private ValuesText
+private WordsOf
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+ChoicesOf                   StepParamDraft.ChoicesOf              StepParamDraft.ChoicesOf
+ConditionChoices            ConditionInfo.ConditionChoices        ConditionInfo.ListFor                 # needs a name: the name of a field of its home (`Choices`); yours
+ConditionsOf                AutomationCondition.ConditionsOf      AutomationCondition.ForSubject        # needs a name: a lone preposition (`Of`); yours
+CopyRule                    AutomationRule.CopyRule               AutomationRule.Copy                   # yours
+DraftOf                     AutomationRule.DraftOf                AutomationRule.DraftOf
+Fingerprint                 AutomationRule.Fingerprint            AutomationRule.Fingerprint
+FireSentence                fire.FireSentence                     fire.Sentence                         # needs a name: one word (candidate `Sentence`); yours
+FirstSubject                AutomationSubjectBase.FirstSubject    AutomationSubjectBase.FirstKey        # yours
+FromDefault                 AutomationSubjectBase.FromDefault     AutomationSubjectBase.FromDefault
+FromRow                     r.FromRow                             r.FromRow
+Holds                       AutomationSubjectBase.Holds           AutomationSubjectBase.Holds
+HoldsAt                     AutomationCondition.HoldsAt           AutomationCondition.HoldsAt
+HoldsOne                    AutomationCondition.HoldsOne          AutomationCondition.HoldsOne
+IsLocked                    AutomationRule.IsLocked               AutomationRule.IsLocked
+IsNumber                    AutomationSubjectBase.IsNumber        AutomationSubjectBase.IsNumber
+IsTriggerOf                 AutomationRan.IsTriggerOf             AutomationRan.IsTriggerOf
+KeepsTeamRules              AutomationRule.KeepsTeamRules         AutomationRule.KeepsTeamRules
+KindOf                      AutomationCondition.KindOf            AutomationCondition.KindOf
+ListWords                   AutomationRule.ListWords              AutomationRule.ListWords
+LockRule                    AutomationLock.LockRule               AutomationLock.Set                    # needs a name: one word (candidate `Rule`); yours
+MoveRule                    AutomationRule.MoveRule               AutomationRule.Move                   # yours
+NewFire                     AutomationFire.NewFire                AutomationFire.NewFire
+NounOf                      AutomationSubjectBase.NounOf          AutomationSubjectBase.NounOf
+On                          AutomationSubjectBase.On              AutomationSubjectBase.On
+OpFits                      AutomationCondition.OpFits            AutomationCondition.OpFits
+OpsFor                      AutomationCondition.OpsFor            AutomationCondition.OpsFor
+RecentFires                 AutomationFire.RecentFires            AutomationFire.Recent                 # yours
+RemoveRule                  AutomationRule.RemoveRule             AutomationRule.Discard                # yours
+RowLine                     AutomationRule.RowLine                AutomationRule.RowLine
+RuleLines                   AutomationRule.RuleLines              AutomationRule.Lines                  # needs a name: one word (candidate `Lines`); yours
+RulePartsOf                 AutomationRule.PartsOf                AutomationRule.PartsOf
+RuleProblem                 AutomationSubjectBase.RuleProblem     AutomationSubjectBase.RuleProblem
+RulesFor                    AutomationSubjectBase.RulesFor        AutomationSubjectBase.RulesFor
+RulesFrom                   AutomationSubjectBase.RulesFrom       AutomationSubjectBase.RulesFrom
+RunRule                     AutomationFire.RunRule                AutomationFire.Run                    # yours
+SaveRule                    AutomationRule.SaveRule               AutomationRule.Save                   # yours
+StartTheHourlyClock         AutomationWatch.StartTheHourlyClock   AutomationWatch.StartTheHourlyClock
+StepChoices                 AutomationSubjectBase.StepChoices     AutomationSubjectBase.StepChoices
+StepDraftsFor               StepParamDraft.DraftsFor              StepParamDraft.ListFor                # yours
+StepLine                    AutomationRule.StepLine               AutomationRule.StepLine
+StepValuesOf                StepParamDraft.ValuesOf               StepParamDraft.ValuesOf
+StepValuesProblem           AutomationRule.StepValuesProblem      AutomationRule.StepValuesProblem
+StepWords                   AutomationRule.StepWords              AutomationRule.StepWords
+StepWordsOf                 AutomationRule.StepWordsOf            AutomationRule.StepWordsOf
+Stop                        AutomationFire.Stop                   AutomationFire.Stop
+SubjectFor                  AutomationSubjectBase.SubjectFor      AutomationSubjectBase.SubjectFor
+SubjectKeys                 AutomationSubjectBase.SubjectKeys     AutomationSubjectBase.SubjectKeys
+SubjectOf                   AutomationSubjectBase.SubjectOf       AutomationSubjectBase.SubjectOf
+SweepAutomations            AutomationFire.SweepAutomations       AutomationFire.Sweep                  # yours
+SwitchRule                  AutomationRule.SwitchRule             AutomationRule.Switch                 # yours
+TestLine                    AutomationRule.TestLine               AutomationRule.TestLine
+TestWords                   AutomationSubjectBase.TestWords       AutomationSubjectBase.TestWords
+TestWordsIn                 AutomationCondition.TestWordsIn       AutomationCondition.TestWordsIn
+TriggerChoices              AutomationSubjectBase.TriggerChoices  AutomationSubjectBase.TriggerChoices
+TriggersOf                  AutomationSubjectBase.TriggersOf      AutomationSubjectBase.TriggersOf
+ValuesOf                    AutomationRule.ValuesOf               AutomationRule.ValuesOf
+ValuesText                  AutomationRule.ValuesText             AutomationRule.ValuesText
+WhenWords                   AutomationSubjectBase.WhenWords       AutomationSubjectBase.WhenWords
+WordsOf                     AutomationFire.WordsOf                AutomationFire.WordsOf

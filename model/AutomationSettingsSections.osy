@@ -1,0 +1,13 @@
+namespace Osysharp.Automations;
+
+using Osysharp.Ui;
+
+/// The Automations part of the app's settings area — for everybody who works with them. Discovered, never wired.
+public class AutomationSettingsSections : ISettingsProvider {
+  public SettingsLink[] Sections() {
+    return [
+      new SettingsLink { Label = "Automations", To = "/settings/automations", Group = "Automation", Icon = Icons.Bolt, Order = 60,
+                         Shown = RunsAutomations, Hint = "Rules that do the routine work when something happens." },
+    ];
+  }
+}

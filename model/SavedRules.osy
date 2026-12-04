@@ -1,0 +1,10 @@
+namespace Osysharp.Automations;
+
+/// What is saved about one subject's rules for one holder: its locks, the team's rules, the holder's own, and their
+/// conditions and steps.
+public class SavedRules {
+  public List<string> Locks = [];
+  public List<AutomationRule> Team = [];
+  public List<AutomationRule> Mine = [];
+  public RuleParts Parts = new RuleParts();
+}

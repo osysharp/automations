@@ -1,0 +1,15 @@
+namespace Osysharp.Automations;
+
+/// A condition on one of the record's own fields — offered by the kit, never written by an app.
+public class FieldCondition : AutomationCondition {
+  /// The record type, by full name, and the field.
+  public string Record = "";
+  public string Field = "";
+  /// An enum's members; a reference's rows are read only when a person picks from them (`Records.Choices`).
+  public List<ActionChoice> Offered = [];
+  public bool Reference;
+  public override List<ActionChoice> Choices() { return Reference ? Records.Choices(Record, Field) : Offered; }
+  public override string Value(Entity record) { return Records.Value(record, Field); }
+  public override bool Is(Entity record) { return Records.Value(record, Field) == "true"; }
+  public override DateTime? Since(Entity record) { return Records.Time(record, Field); }
+}

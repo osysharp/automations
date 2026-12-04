@@ -1,0 +1,391 @@
+namespace Osysharp.Automations;
+
+using Osysharp.Identity;
+
+// THE RULES — the team's and each person's, as rows. The app's own are not rows: they are read from its code every
+// time, so an app update reaches them. A row with `Replaces` is a COPY of an app's rule: it takes that rule's place, for
+// everyone (the team's copy) or for what one person holds (theirs), and deleting it restores the app's.
+//
+// ⚑ A RULE RUNS AS WHOEVER SAVED IT. Saving records the saver's consent to each step (`Actions.Consent`), sealed by the
+//   platform for that person and that step alone — so editing somebody else's rule makes it the editor's, and nothing
+//   can make a rule run as somebody who did not save it. SECURITY-INVARIANT(an-automation-runs-as-who-saved-it), guarded
+//   by tests/rules.test.osy `a_rule_runs_as_whoever_saved_it_under_their_own_rules`.
+
+/// One rule of the team's or of one person — or a copy of one of the app's.
+[Authority(Extensible)]
+public entity AutomationRule {
+  /// The record type it is about, by full name.
+  [Required, MaxLength(200)] string Subject;
+  [Required("Name the rule — it is what the record's history says."), MaxLength(120)] string Name;
+  AutomationLayer Layer = AutomationLayer.Team;
+  /// Who saved it last — the person it runs as, and whose rule a personal one is.
+  [Required] Principal Owner;
+  /// The event it runs on, by class; none for an hourly rule.
+  [MaxLength(200)] string When = "";
+  /// Checked by the hourly clock, on what the subject is watching.
+  bool Hourly;
+  /// The app's rule this copy replaces — "" for a rule of its own.
+  [MaxLength(80)] string Replaces = "";
+  /// The app's rule as it was when copied, so the copy can say the original has changed since.
+  [MaxLength(64)] string CopiedFrom = "";
+  /// Where it runs among its layer's rules.
+  int Position;
+  /// Switched off — a copy that is off turns the app's rule off for whoever it replaces it for.
+  bool Off;
+  DateTime ChangedAt;
+  security {
+    allow read when RunsAutomations where Layer == AutomationLayer.Team || Owner == user;
+    allow create, update, delete when RunsAutomations where Layer == AutomationLayer.Personal && Owner == user;
+    allow create, update, delete when ManagesAutomations where Layer == AutomationLayer.Team;
+    // The saver is the owner — nobody puts somebody else's name on a rule.
+    deny create, update when IsAuthenticated where Owner != user;
+  }
+
+  /// Whether the app's rule `defaultKey` is locked — by the app's code or by whoever keeps the team's rules.
+  private static bool IsLocked(AutomationSubjectBase subject, string defaultKey) {
+    var d = subject.Defaults().FirstOrDefault(x => x.Key == defaultKey);
+    if (d != null && d.Locked) { return true; }
+    var key = subject.Record;
+    return AutomationLock.Any(l => l.Subject == key && l.Default == defaultKey);
+  }
+
+  /// The conditions and steps of `team` and `mine` — ONE read of each, however many rules there are. `AutomationSubjectBase.RulesFor` runs on
+  /// every event and on every watched record each hour, so a read per rule would be paid that often for each rule the
+  /// team writes.
+  [SuppressWarning("cost-unbounded-read")]   // the conditions and steps of the rules in hand — the team's and one person's
+  internal static RuleParts PartsOf(List<AutomationRule> team, List<AutomationRule> mine) {
+    var parts = new RuleParts();
+    var ids = team.Select(r => r.Id).ToList();
+    foreach (var r in mine) { ids.Add(r.Id); }
+    if (ids.Count == 0) { return parts; }
+    parts.Tests = AutomationTest.Where(x => ids.Contains(x.Rule.Id)).OrderBy(x => x.Position).ToList();
+    parts.Steps = AutomationStep.Where(x => ids.Contains(x.Rule.Id)).OrderBy(x => x.Position).ToList();
+    return parts;
+  }
+
+  /// A row as one to run, its conditions and steps taken from `parts`.
+  internal RuleToRun FromRow(RuleParts parts) {
+    var id = this.Id;
+    var run = new RuleToRun { Key = "rule:" + id.ToString(), Name = this.Name, Default = this.Replaces, Row = id, Layer = this.Layer,
+                              When = this.When, Hourly = this.Hourly, Off = this.Off };
+    foreach (var t in parts.Tests.Where(x => x.Rule.Id == id)) {
+      run.Tests.Add(new AutomationTestSpec { Condition = t.Condition, Op = t.Op, Value = t.Value });
+    }
+    foreach (var s in parts.Steps.Where(x => x.Rule.Id == id)) {
+      run.Steps.Add(new RuleStepToRun { Action = s.Action, Values = ValuesOf(s.Values), Label = s.Label, Consent = s.Consent });
+    }
+    return run;
+  }
+
+  /// `[["priority","Urgent"]]` → the values.
+  private static List<ActionValue> ValuesOf(string json) {
+    List<ActionValue> values = [];
+    if (json.Trim() == "") { return values; }
+    foreach (var pair in JsonSerializer.Deserialize<List<List<string>>>(json)) {
+      if (pair.Count == 2) { values.Add(new ActionValue { Parameter = pair[0], Value = pair[1] }); }
+    }
+    return values;
+  }
+
+  /// The values as stored.
+  private static string ValuesText(List<ActionValue> values) {
+    List<List<string>> pairs = [];
+    foreach (var v in values) { pairs.Add([v.Parameter, v.Value]); }
+    return JsonSerializer.Serialize(pairs);
+  }
+
+  // ── words ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// "Set priority: Urgent" — an action and what it was given, in the reader's language (a row's name is the row's own).
+  internal static string StepWords(ActionInfo info, List<ActionValue> values) {
+    List<string> said = [];
+    foreach (var p in info.Parameters.Where(x => !x.Subject)) {
+      var v = values.FirstOrDefault(x => x.Parameter == p.Name);
+      if (v == null || v.Value == "") { continue; }
+      var choice = p.Choices.FirstOrDefault(c => c.Key == v.Value);
+      if (choice != null) { said.Add(choice.Label); }
+      else if (p.ChoicesFromData) {
+        var picked = Actions.Choices(info.Name, p.Name).FirstOrDefault(c => c.Key == v.Value);
+        said.Add(picked != null ? picked.Label : v.Value);
+      } else if (p.Kind == ActionParameterKind.YesNo) { said.Add(v.Value == "true" ? "yes" : "no"); }
+      else if (p.Kind == ActionParameterKind.Sequence) { said.Add("“" + ListWords(v.Value) + "”"); }
+      else { said.Add("“" + v.Value + "”"); }
+    }
+    return said.Count == 0 ? info.Label : info.Label + ": " + string.Join(", ", said);
+  }
+
+  /// A list written as JSON, as a person reads it — `["paper", "ink"]` is "paper, ink". A list of anything but words
+  /// stays as written.
+  internal static string ListWords(string json) {
+    try { return string.Join(", ", JsonSerializer.Deserialize<List<string>>(json)); }
+    catch (Exception e) { return json; }
+  }
+
+  /// What an app's rule was, as a fingerprint — kept on a copy, so the copy can say the app's has changed since.
+  private static string Fingerprint(AutomationDefault d) {
+    return Crypto.Sha256Hex(JsonSerializer.Serialize(d));
+  }
+
+  /// Why a step's values cannot run as written — "" when they can, read exactly as the run will read them
+  /// (`Actions.Check`). What the editor asks before it keeps a step.
+  public static string StepValuesProblem(string action, List<ActionValue> values) { return Actions.Check(action, values); }
+
+  /// A condition being written, as the editor says it.
+  public static string TestLine(string subjectKey, AutomationTestSpec t) { return AutomationSubjectBase.TestWords(AutomationSubjectBase.SubjectFor(subjectKey), t); }
+
+  /// A step being written, as the editor says it.
+  public static string StepLine(AutomationStepSpec s) {
+    var info = Actions.Find(s.Action);
+    return info == null ? s.Action : StepWords(info!, s.Values);
+  }
+
+  /// Whether the reader keeps the team's rules.
+  public static bool KeepsTeamRules() { return ManagesAutomations; }
+
+  /// The rules of `subject`, as the reader sees them: the app's (or the copy that replaces each), the team's own, and the
+  /// reader's own — each with what they may do with it.
+  [SuppressWarning("cost-unbounded-read")]   // one subject's rules — the team's and the reader's own — and its locks
+  public static List<RuleLine> Lines(string subjectKey) {
+    var subject = AutomationSubjectBase.SubjectFor(subjectKey);
+    var key = subject.Record;
+    // What a rule may ask, as the reader may read it — read once for every line.
+    var conditions = AutomationCondition.ForSubject(subject);
+    var me = Session.CurrentUser!;
+    var meId = me.Id;
+    var manager = ManagesAutomations;
+    var locks = AutomationLock.Where(l => l.Subject == key).Select(l => l.Default).ToList();
+    // With who each runs as, which every line says.
+    var team = AutomationRule.Where(r => r.Subject == key && r.Layer == AutomationLayer.Team).Include(r => r.Owner)
+      .OrderBy(r => r.Position).ToList();
+    var mine = AutomationRule.Where(r => r.Subject == key && r.Layer == AutomationLayer.Personal && r.Owner.Id == meId)
+      .Include(r => r.Owner).OrderBy(r => r.Position).ToList();
+    var parts = PartsOf(team, mine);
+    List<RuleLine> lines = [];
+    foreach (var d in subject.Defaults()) {
+      var locked = d.Locked || locks.Contains(d.Key);
+      var teamCopy = team.FirstOrDefault(r => r.Replaces == d.Key);
+      var myCopy = mine.FirstOrDefault(r => r.Replaces == d.Key);
+      var line = new RuleLine {
+        Key = "default:" + d.Key, Name = d.Name, Whose = "The app's", When = AutomationSubjectBase.WhenWords(subject, d.When, d.Hourly),
+        If = string.Join(" " + Translate("and") + " ", d.If.Select(t => AutomationCondition.TestWordsIn(conditions, t))), Then = string.Join(" · ", StepWordsOf(d.Then)),
+        Default = d.Key, Off = d.Off, Locked = locked,
+        MayCopyForTeam = manager && !locked && teamCopy == null,
+        MayCopyForMe = !locked && myCopy == null,
+        MayLock = manager && !d.Locked,
+      };
+      if (d.Off) { line.Notes.Add("Off until the team switches it on"); }
+      if (locked) { line.Notes.Add(d.Locked ? "Locked by the app" : "Locked — nobody replaces it"); }
+      if (teamCopy != null) { line.Notes.Add(locked ? "The team's copy waits while it is locked" : "The team's copy replaces it"); line.Replaced = !locked; }
+      if (myCopy != null) { line.Notes.Add(locked ? "Your copy waits while it is locked" : "Your copy replaces it on yours"); line.Replaced = line.Replaced || !locked; }
+      lines.Add(line);
+      if (teamCopy != null) { lines.Add(RowLine(subject, conditions, teamCopy!, parts, manager, meId, d, locked)); }
+      if (myCopy != null) { lines.Add(RowLine(subject, conditions, myCopy!, parts, manager, meId, d, locked)); }
+    }
+    foreach (var r in team) { if (r.Replaces == "") { lines.Add(RowLine(subject, conditions, r, parts, manager, meId, null, false)); } }
+    foreach (var r in mine) { if (r.Replaces == "") { lines.Add(RowLine(subject, conditions, r, parts, manager, meId, null, false)); } }
+    return lines;
+  }
+
+  private static RuleLine RowLine(AutomationSubjectBase subject, List<AutomationCondition> conditions, AutomationRule r, RuleParts parts, bool manager, Guid meId,
+                   AutomationDefault? original, bool locked) {
+    var id = r.Id;
+    var tests = parts.Tests.Where(x => x.Rule.Id == id).ToList();
+    var steps = parts.Steps.Where(x => x.Rule.Id == id).ToList();
+    var mineToEdit = r.Layer == AutomationLayer.Personal ? r.Owner.Id == meId : manager;
+    List<string> testWords = [];
+    foreach (var t in tests) { testWords.Add(AutomationCondition.TestWordsIn(conditions, new AutomationTestSpec { Condition = t.Condition, Op = t.Op, Value = t.Value })); }
+    var line = new RuleLine {
+      Key = "rule:" + id.ToString(), Name = r.Name,
+      Whose = r.Layer == AutomationLayer.Team ? "The team's" : "Yours",
+      When = AutomationSubjectBase.WhenWords(subject, r.When, r.Hourly),
+      If = string.Join(" " + Translate("and") + " ", testWords),
+      Then = string.Join(" · ", steps.Select(s => s.Label)),
+      Default = r.Replaces, Row = id, Layer = r.Layer, Off = r.Off, Locked = locked,
+      MayEdit = mineToEdit, MayRestore = mineToEdit && r.Replaces != "", MayMove = mineToEdit && r.Replaces == "",
+      IsCopy = r.Replaces != "",
+    };
+    if (r.Replaces != "") {
+      if (original != null && Fingerprint(original!) != r.CopiedFrom) { line.Notes.Add("The app's rule has changed since this copy"); }
+    }
+    if (r.Off) { line.Notes.Add("Off"); }
+    line.Notes.Add("Runs as " + (r.Owner.DisplayName != "" ? r.Owner.DisplayName : r.Owner.Email));
+    return line;
+  }
+
+  private static List<string> StepWordsOf(List<AutomationStepSpec> steps) {
+    List<string> words = [];
+    foreach (var s in steps) {
+      var info = Actions.Find(s.Action);
+      words.Add(info == null ? s.Action + " (no longer offered)" : StepWords(info!, s.Values));
+    }
+    return words;
+  }
+
+  /// A rule as the editor holds it — a row, or one of the app's (to copy).
+  [SuppressWarning("cost-unbounded-read")]   // one rule's conditions and steps
+  public static RuleDraft DraftOf(string subjectKey, string ruleKey) {
+    var subject = AutomationSubjectBase.SubjectFor(subjectKey);
+    if (ruleKey.StartsWith("default:")) {
+      var dk = ruleKey.Substring(8);
+      var d = subject.Defaults().FirstOrDefault(x => x.Key == dk);
+      if (d == null) { throw new ValidationException("That rule is no longer one of the app's."); }
+      return new RuleDraft { Subject = subject.Record, Name = d!.Name, When = d.When, Hourly = d.Hourly, Off = d.Off,
+                             Replaces = d.Key, Tests = d.If, Steps = d.Then };
+    }
+    var id = Guid.Parse(ruleKey.Substring(5));
+    var r = AutomationRule.FirstOrDefault(x => x.Id == id);
+    if (r == null) { throw new ValidationException("That rule is gone — somebody removed it."); }
+    var draft = new RuleDraft { Id = id, Subject = r!.Subject, Name = r.Name, Layer = r.Layer, When = r.When,
+                                Hourly = r.Hourly, Off = r.Off, Replaces = r.Replaces };
+    foreach (var t in AutomationTest.Where(x => x.Rule.Id == id).OrderBy(x => x.Position).ToList()) {
+      draft.Tests.Add(new AutomationTestSpec { Condition = t.Condition, Op = t.Op, Value = t.Value });
+    }
+    foreach (var s in AutomationStep.Where(x => x.Rule.Id == id).OrderBy(x => x.Position).ToList()) {
+      draft.Steps.Add(new AutomationStepSpec { Action = s.Action, Values = ValuesOf(s.Values) });
+    }
+    return draft;
+  }
+
+  /// Save a rule — a new one when `d.Id` is none — as the reader: they are its owner, and each step carries their consent
+  /// to run it as them. Refused, by sentence, when it could not run as written, when it would copy one of the app's rules
+  /// that is locked, or when the reader may not keep a rule of that layer.
+  [SuppressWarning("cost-unbounded-read")]   // one rule's conditions and steps, replaced
+  public static Guid Save(RuleDraft d) {
+    var subject = AutomationSubjectBase.SubjectFor(d.Subject);
+    var me = Session.CurrentUser!;
+    if (d.Name.Trim() == "") { throw new ValidationException("Name the rule — it is what the record's history says."); }
+    var problem = AutomationSubjectBase.RuleProblem(subject, d.When, d.Hourly, d.Tests, d.Steps);
+    if (problem != "") { throw new ValidationException(problem); }
+    AutomationDefault? original = null;
+    if (d.Replaces != "") {
+      original = subject.Defaults().FirstOrDefault(x => x.Key == d.Replaces);
+      if (original == null) { throw new ValidationException("The app no longer has the rule this copies."); }
+      // SECURITY-INVARIANT(a-locked-rule-is-never-replaced): no copy of a locked rule is made, by anybody — and one made
+      // before it was locked waits (RulesFor). Guarded by tests/layers.test.osy `a_locked_rule_cannot_be_copied_and_its_copies_wait`.
+      if (IsLocked(subject, d.Replaces)) {
+        throw new ValidationException($"“{original!.Name}” is locked — it runs as the app wrote it, and nobody replaces it.");
+      }
+    }
+    var key = subject.Record;
+    AutomationRule r;
+    if (d.Id == null) {
+      if (d.Replaces != "") {
+        var replaces = d.Replaces;
+        var layer = d.Layer;
+        var meId = me.Id;
+        var already = layer == AutomationLayer.Team
+          ? AutomationRule.Any(x => x.Subject == key && x.Layer == AutomationLayer.Team && x.Replaces == replaces)
+          : AutomationRule.Any(x => x.Subject == key && x.Layer == AutomationLayer.Personal && x.Owner.Id == meId && x.Replaces == replaces);
+        if (already) { throw new ValidationException("There is already a copy of that rule here — change that one."); }
+      }
+      var last = AutomationRule.Where(x => x.Subject == key && x.Layer == d.Layer).OrderByDescending(x => x.Position).FirstOrDefault();
+      r = new AutomationRule { Subject = key, Name = d.Name.Trim(), Layer = d.Layer, Owner = me, Replaces = d.Replaces,
+                               Position = last == null ? 0 : last.Position + 1 };
+    } else {
+      var id = d.Id.Value;
+      var found = AutomationRule.FirstOrDefault(x => x.Id == id);
+      if (found == null) { throw new ValidationException("That rule is gone — somebody removed it."); }
+      r = found!;
+      foreach (var t in AutomationTest.Where(x => x.Rule.Id == id).ToList()) { t.Delete(); }
+      foreach (var s in AutomationStep.Where(x => x.Rule.Id == id).ToList()) { s.Delete(); }
+      // Whoever saves it now is who it runs as.
+      r.Owner = me;
+    }
+    r.Name = d.Name.Trim();
+    r.When = d.Hourly ? "" : d.When;
+    r.Hourly = d.Hourly;
+    r.Off = d.Off;
+    r.CopiedFrom = original == null ? "" : Fingerprint(original!);
+    r.ChangedAt = DateTime.UtcNow;
+    var position = 0;
+    var conditions = AutomationCondition.ForSubject(subject);
+    foreach (var t in d.Tests) {
+      new AutomationTest { Rule = r, Position = position, Condition = t.Condition, Op = t.Op, Value = t.Value,
+                           Label = AutomationCondition.TestWordsIn(conditions, t) };
+      position = position + 1;
+    }
+    position = 0;
+    foreach (var s in d.Steps) {
+      var info = Actions.Find(s.Action)!;
+      new AutomationStep { Rule = r, Position = position, Action = s.Action, Values = ValuesText(s.Values),
+                           Label = StepWords(info, s.Values), Consent = Actions.Consent(s.Action, s.Values) };
+      position = position + 1;
+    }
+    if (!AutomationWatch.Any()) { new AutomationWatch(); }
+    UnitOfWork.Commit();
+    return r.Id;
+  }
+
+  /// Duplicate one of the app's rules to change it — for the team, or for what the reader holds. The copy replaces it,
+  /// and starts as an exact copy, saved as the reader.
+  public static Guid Copy(string subjectKey, string defaultKey, AutomationLayer layer) {
+    var draft = DraftOf(subjectKey, "default:" + defaultKey);
+    draft.Layer = layer;
+    draft.Name = draft.Name;
+    return Save(draft);
+  }
+
+  /// Take a copy back — the app's rule runs again. Or remove a rule of the reader's own.
+  [SuppressWarning("cost-unbounded-read")]   // one rule's conditions and steps, removed with it
+  public static void Discard(Guid id) {
+    var r = AutomationRule.FirstOrDefault(x => x.Id == id);
+    if (r == null) { return; }
+    foreach (var t in AutomationTest.Where(x => x.Rule.Id == id).ToList()) { t.Delete(); }
+    foreach (var s in AutomationStep.Where(x => x.Rule.Id == id).ToList()) { s.Delete(); }
+    r!.Delete();
+    UnitOfWork.Commit();
+  }
+
+  /// Switch a rule (or a copy, which switches the app's rule off for whoever it replaces it for) on or off.
+  public static void Switch(Guid id, bool on) {
+    var r = AutomationRule.Single(x => x.Id == id);
+    r.Off = !on;
+    r.Owner = Session.CurrentUser!;
+    r.ChangedAt = DateTime.UtcNow;
+    UnitOfWork.Commit();
+  }
+
+  /// Move a rule of the team's or the reader's own up (-1) or down (+1) among its layer's.
+  [SuppressWarning("cost-unbounded-read")]   // one layer's own rules of one subject, to swap two
+  public static void Move(Guid id, int by) {
+    var r = AutomationRule.Single(x => x.Id == id);
+    var key = r.Subject;
+    var layer = r.Layer;
+    var meId = Session.CurrentUser!.Id;
+    var row = layer == AutomationLayer.Team
+      ? AutomationRule.Where(x => x.Subject == key && x.Layer == layer && x.Replaces == "").OrderBy(x => x.Position).ToList()
+      : AutomationRule.Where(x => x.Subject == key && x.Layer == layer && x.Owner.Id == meId && x.Replaces == "").OrderBy(x => x.Position).ToList();
+    var i = row.FindIndex(x => x.Id == id);
+    var j = i + by;
+    if (i < 0 || j < 0 || j >= row.Count) { return; }
+    var other = row[j];
+    var p = r.Position;
+    r.Position = other.Position;
+    other.Position = p;
+    if (r.Position == other.Position) { r.Position = r.Position + by; }
+    UnitOfWork.Commit();
+  }
+}
+
+// ── what a rule is, whoever's it is ───────────────────────────────────────────────────────────────────────────────────
+
+/// One subject's saved rules for the record's holder (none: the team's alone) — a read each of the locks, the team's
+/// rules, the holder's and the conditions and steps of all of them, however many rules there are.
+///
+/// ⚑ READ ONCE FOR A DELIVERY (`[OncePerDelivery]`): the events one commit raised — a ticket arrives, is queued, is
+///   assigned — are delivered together, and their rules are read once between them, not once each.
+[OncePerDelivery]
+[SuppressWarning("cost-unbounded-read")]   // one subject's locks and rules — the team's and the holder's own
+internal SavedRules SavedRulesOf(string subject, Guid? holder) {
+  var saved = new SavedRules();
+  saved.Locks = AutomationLock.Where(l => l.Subject == subject).Select(l => l.Default).ToList();
+  saved.Team = AutomationRule.Where(r => r.Subject == subject && r.Layer == AutomationLayer.Team).OrderBy(r => r.Position).ToList();
+  if (holder != null) {
+    var who = holder.Value;
+    saved.Mine = AutomationRule.Where(r => r.Subject == subject && r.Layer == AutomationLayer.Personal && r.Owner.Id == who)
+      .OrderBy(r => r.Position).ToList();
+  }
+  saved.Parts = AutomationRule.PartsOf(saved.Team, saved.Mine);
+  return saved;
+}
+

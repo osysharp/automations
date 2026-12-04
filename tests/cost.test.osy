@@ -7,7 +7,7 @@ using AutomationsKitTests;
 
 /// A rule of the team's that labels a placed job on gloss paper — one condition, one step.
 void LabelRule(int n) {
-  Rule("Gloss " + n, On<JobPlaced>(), [Picked("Paper", ConditionOp.Is, Paper.Gloss.Name)],
+  Rule("Gloss " + n, AutomationSubjectBase.On<JobPlaced>(), [Picked("Paper", ConditionOp.Is, Paper.Gloss.Name)],
        [Step(Actions.Of(AddLabel), Set("label", "gloss-" + n))]);
 }
 
@@ -20,16 +20,16 @@ void the_rules_that_run_on_a_job_are_read_at_once_however_many_the_team_has() {
   var one = 0;
   var rules = 0;
   runas (Max) {
-    var subject = SubjectFor(Jobs());
+    var subject = AutomationSubjectBase.SubjectFor(Jobs());
     var mark = Cost.Mark();
-    rules = RulesFor(subject, Job.Single(x => x.Id == job)).Count;
+    rules = AutomationSubjectBase.RulesFor(subject, Job.Single(x => x.Id == job)).Count;
     one = Cost.StatementsSince(mark);
   }
   runas (Max) { for (var i = 2; i <= 8; i++) { LabelRule(i); } }
   runas (Max) {
-    var subject = SubjectFor(Jobs());
+    var subject = AutomationSubjectBase.SubjectFor(Jobs());
     var mark = Cost.Mark();
-    var run = RulesFor(subject, Job.Single(x => x.Id == job));
+    var run = AutomationSubjectBase.RulesFor(subject, Job.Single(x => x.Id == job));
     var eight = Cost.StatementsSince(mark);
     Log.Information("RulesFor: " + one + " statements with one rule of the team's, " + eight + " with eight");
     Assert.Equal(rules + 7, run.Count);
@@ -49,18 +49,18 @@ void the_rules_page_reads_the_same_however_many_rules_the_team_has() {
   //   rule reads, for two rules and for eight alike. Measured without this: 7 statements with one rule and 6 with eight,
   //   the one extra being the rules' owner, read only the first time.
   runas (Max) { LabelRule(1); }
-  runas (Max) { RuleLines(Jobs()); }
+  runas (Max) { AutomationRule.Lines(Jobs()); }
   runas (Max) { LabelRule(2); }
   var two = 0;
   runas (Max) {
     var mark = Cost.Mark();
-    RuleLines(Jobs());
+    AutomationRule.Lines(Jobs());
     two = Cost.StatementsSince(mark);
   }
   runas (Max) { for (var i = 3; i <= 8; i++) { LabelRule(i); } }
   runas (Max) {
     var mark = Cost.Mark();
-    var lines = RuleLines(Jobs());
+    var lines = AutomationRule.Lines(Jobs());
     var eight = Cost.StatementsSince(mark);
     Log.Information("RuleLines: " + two + " statements with two rules of the team's, " + eight + " with eight");
     Assert.Equal("Add a label: “gloss-8”", lines.Last().Then);

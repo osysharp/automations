@@ -1,0 +1,29 @@
+namespace Osysharp.Automations;
+
+using Osysharp.Identity;
+
+/// One of the app's rules, locked by whoever keeps the team's: no copy replaces it while it is locked, the team's or a
+/// person's — the app's rule runs, as written.
+[Unique(Subject, Default)]
+public entity AutomationLock {
+  [Required, MaxLength(200)] string Subject;
+  [Required, MaxLength(80)] string Default;
+  [Required] Principal By;
+  DateTime At;
+  security {
+    allow read when RunsAutomations;
+    allow create, delete when ManagesAutomations;
+    deny create when IsAuthenticated where By != user;
+  }
+
+  /// Lock one of the app's rules — nobody's copy replaces it while it is locked — or unlock it.
+  public static void Set(string subjectKey, string defaultKey, bool locked) {
+    var subject = AutomationSubjectBase.SubjectFor(subjectKey);
+    var key = subject.Record;
+    if (!subject.Defaults().Any(d => d.Key == defaultKey)) { throw new ValidationException("That is not one of the app's rules."); }
+    var row = AutomationLock.FirstOrDefault(l => l.Subject == key && l.Default == defaultKey);
+    if (locked && row == null) { new AutomationLock { Subject = key, Default = defaultKey, By = Session.CurrentUser!, At = DateTime.UtcNow }; }
+    if (!locked && row != null) { row!.Delete(); }
+    UnitOfWork.Commit();
+  }
+}

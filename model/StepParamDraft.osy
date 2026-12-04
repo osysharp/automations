@@ -1,0 +1,34 @@
+namespace Osysharp.Automations;
+
+/// One parameter of a step being written: what it is, what it offers, and what has been given so far.
+public class StepParamDraft {
+  public ActionParameter Parameter;
+  public List<ActionChoice> Choices = [];
+  public string Value = "";
+
+  /// A draft per parameter of `info` (the subject is the record the rule fires on, never asked), a choice preselected.
+  public static List<StepParamDraft> ListFor(ActionInfo? info) {
+    List<StepParamDraft> drafts = [];
+    if (info == null) { return drafts; }
+    foreach (var p in info!.Parameters.Where(x => !x.Subject)) {
+      var choices = ChoicesOf(info.Name, p);
+      drafts.Add(new StepParamDraft { Parameter = p, Choices = choices, Value = choices.Count > 0 && !p.Optional ? choices[0].Key : "" });
+    }
+    return drafts;
+  }
+
+  /// The values a step keeps: one per parameter given — a parameter left empty is left out, so an optional one takes its
+  /// own default rather than an empty value it cannot read.
+  public static List<ActionValue> ValuesOf(List<StepParamDraft> drafts) {
+    List<ActionValue> values = [];
+    foreach (var d in drafts) {
+      if (d.Value.Trim() != "") { values.Add(new ActionValue { Parameter = d.Parameter.Name, Value = d.Value.Trim() }); }
+    }
+    return values;
+  }
+
+  /// The choices one parameter offers the reader — an enum's members, or what its `[Choices]` function answers for them.
+  internal static List<ActionChoice> ChoicesOf(string action, ActionParameter p) {
+    return p.ChoicesFromData ? Actions.Choices(action, p.Name) : p.Choices;
+  }
+}

@@ -1,0 +1,33 @@
+namespace Osysharp.Automations;
+
+using Osysharp.Identity;
+
+// THE CONTRACT — what a rule can be about, run on, ask and do, and the little the app says to add to it.
+//
+// ⚑ DERIVED, NOT DECLARED. A kind of record has rules when something HAPPENS to it (an `[Event]` whose record it is) and
+//   something can be DONE to it (an `[Action]` whose subject it is): its triggers are those events, its steps those
+//   actions, and what a rule may ask of it is its own fields — every one the rule's author may read (`Records.Fields`).
+//   The app adds only what is not already in its model: the rules it ships with, conditions it computes, what the
+//   hourly clock looks at, and whose a record is (`AutomationSubject<T>`).
+
+/// Who works with automations: reads the app's rules and the team's, and keeps rules of their own.
+/// `policy RunsAutomations => IsAgent;`
+policy RunsAutomations;
+
+/// Who keeps the TEAM's rules: writes them, copies the app's to change them for everyone, restores and locks them.
+/// `policy ManagesAutomations => IsAdmin;`
+policy ManagesAutomations;
+
+/// `app.Automations = new AutomationsSetup { Subjects = [new JobRules()] };` — only to add to what the model says.
+[AppSetting("Automations")]
+public class AutomationsSetup {
+  /// What the app adds to the rules about a kind of record — one `AutomationSubject<T>` per record type, when it has
+  /// rules of its own to ship, conditions to compute, records for the hourly clock or a holder. None is needed: a record
+  /// that has events and actions has rules.
+  public List<AutomationSubjectBase> Subjects = [];
+  /// How many automations in a row one thing may set off before the chain is stopped (and the record says so).
+  public int MaxChain = 5;
+  /// How long a fire is kept in the history.
+  public TimeSpan KeepFires = TimeSpan.FromDays(90);
+}
+

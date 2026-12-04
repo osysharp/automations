@@ -1,0 +1,9 @@
+namespace Osysharp.Automations;
+
+/// Whose rule it is. ⚠ Appended, never inserted: an enum is stored by position.
+public enum AutomationLayer {
+  /// Everybody's — kept by whoever keeps the team's rules.
+  [Label("The team's")] Team,
+  /// One person's own, on what they hold.
+  [Label("Yours")] Personal,
+}

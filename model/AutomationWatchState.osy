@@ -1,0 +1,7 @@
+namespace Osysharp.Automations;
+
+/// Whether the clock runs. ⚠ Appended, never inserted.
+public enum AutomationWatchState {
+  [Label("Checking hourly")] Watching,
+  [Label("Stopped")] Stopped,
+}

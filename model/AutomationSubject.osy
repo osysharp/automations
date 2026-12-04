@@ -1,0 +1,88 @@
+namespace Osysharp.Automations;
+
+/// What the app adds to the rules about its record type `T`:
+///
+///     public class JobRules : AutomationSubject<Job> {
+///       public override List<AutomationDefault> Defaults() { … }       // the rules the shop ships with
+///       public override List<Entity> Watching() { … }                  // what the hourly clock looks at
+///     }
+public class AutomationSubject<T> : AutomationSubjectBase {
+  public string RecordName = typeof(T).FullName;
+  public override string Record { get { return RecordName; } }
+
+  // ── an app's own rule, typed where it is written ───────────────────────────────────────────────────────────────────
+  //
+  // Every part of a rule the app ships is checked by the compiler: the field (`j => j.Stage`), the value against the
+  // field's own type (`JobStage.Ready`, not a string), and each step as the action CALLED (`j => UsePaper(j,
+  // Paper.Recycled)`) — so a misspelt field, a misspelt parameter or a value of the wrong type is an error where the rule
+  // is written, never a rule that silently never holds. A rule a PERSON builds in the app is data, checked when it is
+  // saved.
+
+  /// `Test(j => j.Stage, Is, JobStage.Ready)` — a condition on one of the record's own fields, named by a selector and
+  /// compared with a value of that field's own type: "entity 'Job' has no property 'Stagee'" for a misspelt field, and
+  /// "cannot pass 'string' to parameter 'value' of type 'JobStage'. `JobStage` declares: …" for a value that does not fit.
+  public AutomationTestSpec Test<V>(Func<T, V> field, ConditionOp op, V value) {
+    return new AutomationTestSpec { Condition = OwnField(field), Op = op, Value = Records.Text(field, value) };
+  }
+
+  /// `Test(j => j.StageSince, AtLeast, TimeSpan.FromHours(48))` — how long since one of the record's own times: in its
+  /// stage at least two days.
+  public AutomationTestSpec Test(Func<T, DateTime?> since, ConditionOp op, TimeSpan time) {
+    return new AutomationTestSpec { Condition = OwnField(since), Op = op, Value = Records.Text(since, time) };
+  }
+
+  /// `Test(Held, Is, true)` — a condition the app COMPUTES (one of `Conditions()`), named by the condition itself rather
+  /// than by its key; the value's type says which kind it is — yes or no, a number, words.
+  public AutomationTestSpec Test(AutomationCondition computed, ConditionOp op, bool value) {
+    return Computed(computed, ConditionKind.Flag, op, value ? "true" : "false");
+  }
+  public AutomationTestSpec Test(AutomationCondition computed, ConditionOp op, decimal value) {
+    return Computed(computed, ConditionKind.Number, op, value.ToString());
+  }
+  public AutomationTestSpec Test(AutomationCondition computed, ConditionOp op, string value) {
+    return Computed(computed, computed.Kind == ConditionKind.Choice ? ConditionKind.Choice : ConditionKind.Text, op, value);
+  }
+  /// `Test(InStatus, AtLeast, TimeSpan.FromHours(72))` — a computed "hours since" condition: at least three days.
+  public AutomationTestSpec Test(AutomationCondition computed, ConditionOp op, TimeSpan time) {
+    return Computed(computed, ConditionKind.Hours, op, time.TotalHours.ToString());
+  }
+
+  /// `Run(j => UsePaper(j, Paper.Recycled))` — a step of one of the app's own rules: the `[Action]` called on the rule's
+  /// record, every argument checked where it is written. Its values are fixed then; the record is supplied when it runs.
+  /// `[ActionStep]` makes the SHAPE a compile error too: a call of something that is not an `[Action]`, or a value that
+  /// reads the record (`AddLabel(j, j.Title)` — a rule's values are fixed when it is written).
+  public AutomationStepSpec Run<R>([ActionStep] Func<T, R> step) {
+    return new AutomationStepSpec { Action = Actions.NameOf(step), Values = Actions.ValuesOf(step) };
+  }
+  /// …the same, for an action that answers nothing (`void AddLabel(Job job, string label)`).
+  public AutomationStepSpec Run([ActionStep] Action<T> step) {
+    return new AutomationStepSpec { Action = Actions.NameOf(step), Values = Actions.ValuesOf(step) };
+  }
+
+  // How a condition compares — `Test(j => j.Title, Contains, "urgent")` reads as the rule does.
+  public ConditionOp Is => ConditionOp.Is;
+  public ConditionOp IsNot => ConditionOp.IsNot;
+  public ConditionOp Contains => ConditionOp.Contains;
+  public ConditionOp DoesNotContain => ConditionOp.DoesNotContain;
+  public ConditionOp AtLeast => ConditionOp.AtLeast;
+  public ConditionOp AtMost => ConditionOp.AtMost;
+
+  /// The field a selector names — one of the record's OWN fields, never one reached through a reference.
+  string OwnField<V>(Func<T, V> field) {
+    var name = Records.FieldName(field);
+    if (name.Contains(".")) {
+      throw new ValidationException($"A rule asks about the {AutomationSubjectBase.NounOf(RecordName)}'s own fields — `{name}` reaches through "
+        + "a reference. Name the reference itself, or compute the value as a condition of your own (`Conditions()`).");
+    }
+    return name;
+  }
+
+  /// A computed condition's test — refused when the value is of another kind than the condition reads.
+  AutomationTestSpec Computed(AutomationCondition computed, ConditionKind kind, ConditionOp op, string value) {
+    if (computed.Kind != kind) {
+      throw new ValidationException($"The condition '{computed.Key}' reads {computed.Kind.Label.ToLower()}, and this rule "
+        + $"compares it with {kind.Label.ToLower()}.");
+    }
+    return new AutomationTestSpec { Condition = computed.Key, Op = op, Value = value };
+  }
+}

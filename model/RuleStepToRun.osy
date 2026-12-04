@@ -1,0 +1,9 @@
+namespace Osysharp.Automations;
+
+public class RuleStepToRun {
+  public string Action = "";
+  public List<ActionValue> Values = [];
+  public string Label = "";
+  /// The saver's consent — none for the app's own rule, which runs with the app's authority.
+  public string Consent = "";
+}

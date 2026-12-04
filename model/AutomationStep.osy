@@ -1,0 +1,22 @@
+namespace Osysharp.Automations;
+
+/// One step of a rule — an `[Action]` of the app, the values it was given, and its saver's consent to run it as them.
+[Authority(Extensible)]
+public entity AutomationStep {
+  [Required] AutomationRule Rule;
+  int Position;
+  /// The action's name (`ActionInfo.Name`).
+  [Required, MaxLength(200)] string Action;
+  /// The values it was given, as `[["parameter","value"], …]` — the record it runs on is added when it runs.
+  [MaxLength(4000)] string Values = "";
+  /// "Set priority: Urgent" — as it read when chosen.
+  [MaxLength(300)] string Label = "";
+  /// The saver's consent to run this step, with these values, as them (`Actions.Consent`).
+  [MaxLength(4000)] string Consent = "";
+  security {
+    allow read when RunsAutomations where Rule.Layer == AutomationLayer.Team || Rule.Owner == user;
+    allow create, update, delete when RunsAutomations where Rule.Layer == AutomationLayer.Personal && Rule.Owner == user;
+    allow create, update, delete when ManagesAutomations where Rule.Layer == AutomationLayer.Team;
+    deny read Consent;
+  }
+}

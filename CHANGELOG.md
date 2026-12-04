@@ -1,0 +1,43 @@
+# Osysharp.Automations — changes
+
+## 1.0.0
+- Grouped into classes (`osy restructure`). Calls move:
+  - `ConditionChoices(…)` → `ConditionInfo.ListFor(…)`
+  - `CopyRule(…)` → `AutomationRule.Copy(…)`
+  - `DraftOf(…)` → `AutomationRule.DraftOf(…)`
+  - `FireSentence(fire)` → `fire.Sentence()`
+  - `FirstSubject()` → `AutomationSubjectBase.FirstKey()`
+  - `FromRow(r, …)` → `r.FromRow(…)`
+  - `IsTriggerOf(…)` → `AutomationSubjectBase.IsTriggerOf(…)`, the package's own
+  - `KeepsTeamRules()` → `AutomationRule.KeepsTeamRules()`
+  - `LockRule(…)` → `AutomationLock.Set(…)`
+  - `MoveRule(…)` → `AutomationRule.Move(…)`
+  - `NewFire(…)` → `AutomationFire.NewFire(…)`
+  - `On()` → `AutomationSubjectBase.On()`
+  - `RecentFires(…)` → `AutomationFire.Recent(…)`
+  - `RemoveRule(…)` → `AutomationRule.Discard(…)`
+  - `RuleLines(…)` → `AutomationRule.Lines(…)`
+  - `RulePartsOf(…)` → `AutomationRule.PartsOf(…)`
+  - `RulesFor(…)` → `AutomationSubjectBase.RulesFor(…)`
+  - `RulesFrom(…)` → `AutomationSubjectBase.RulesFrom(…)`
+  - `RunRule(…)` → `AutomationFire.Run(…)`
+  - `SaveRule(…)` → `AutomationRule.Save(…)`
+  - `StepChoices(…)` → `AutomationSubjectBase.StepChoices(…)`
+  - `StepDraftsFor(…)` → `StepParamDraft.ListFor(…)`
+  - `StepLine(…)` → `AutomationRule.StepLine(…)`
+  - `StepValuesOf(…)` → `StepParamDraft.ValuesOf(…)`
+  - `StepValuesProblem(…)` → `AutomationRule.StepValuesProblem(…)`
+  - `Stop(…)` → `AutomationFire.Stop(…)`
+  - `SubjectFor(…)` → `AutomationSubjectBase.SubjectFor(…)`
+  - `SweepAutomations(…)` → `AutomationFire.Sweep(…)`
+  - `SwitchRule(…)` → `AutomationRule.Switch(…)`
+  - `TestLine(…)` → `AutomationRule.TestLine(…)`
+  - `TriggerChoices(…)` → `AutomationSubjectBase.TriggerChoices(…)`
+- No longer public, so a project cannot call them: `Fingerprint(…)`, `FromDefault(…)`, `HoldsOne(…)`, `IsLocked(…)`, `IsNumber(…)`, `KindOf(…)`, `RowLine(…)`, `StepWordsOf(…)`, `ValuesOf(…)`, `ValuesText(…)`, `WordsOf(…)`. They are the package's own now.
+- The package's own now, no longer public: `SavedRulesOf(…)` (it stays a top-level function, `[OncePerDelivery]`), `AutomationFire.Run`, `.NewFire`, `.Stop`, `.Sweep`, `AutomationRule.PartsOf`, `rule.FromRow(…)`, `AutomationSubjectBase.RulesFrom`.
+- Moved, and the package's own now (`internal`; nothing outside the kit, nor a page's request, calls them): `ChoicesOf(…)` (now `StepParamDraft.ChoicesOf`), `ConditionsOf(…)` (now `AutomationCondition.ForSubject`), `HoldsAt(…)` (now `AutomationCondition.HoldsAt`), `ListWords(…)` (now `AutomationRule.ListWords`), `NounOf(…)` (now `AutomationSubjectBase.NounOf`), `OpFits(…)` (now `AutomationCondition.OpFits`), `OpsFor(…)` (now `AutomationCondition.OpsFor`), `RuleProblem(…)` (now `AutomationSubjectBase.RuleProblem`), `StepWords(…)` (now `AutomationRule.StepWords`), `SubjectOf(…)` (now `AutomationSubjectBase.SubjectOf`), `SubjectKeys(…)` (now `AutomationSubjectBase.SubjectKeys`), `TestWords(…)` (now `AutomationSubjectBase.TestWords`), `TestWordsIn(…)` (now `AutomationCondition.TestWordsIn`), `TriggersOf(…)` (now `AutomationSubjectBase.TriggersOf`), `WhenWords(…)` (now `AutomationSubjectBase.WhenWords`).
+- Removed: `Holds(…)`; nothing called it.
+- `AutomationSubjectBase.FirstKey`, `.TriggerChoices`, `.StepChoices`, `AutomationRule.TestLine`, `.StepLine`, `.KeepsTeamRules` and `AutomationFire.Recent` stay public: the rules page asks for them.
+- Inside a subject (`AutomationSubject<T>`), a rule's trigger is still written `On<TEvent>()`; elsewhere `AutomationSubjectBase.On<TEvent>()`.
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.Automations@1;`, then the calls above.

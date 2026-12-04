@@ -82,7 +82,7 @@ public sealed class JobReady { public Job Job; }
 /// Each rule's run is a line in the job's history.
 [On]
 void NoteTheRun(AutomationRan e) {
-  if (e.Record is Job j) { new JobNote { Job = j, Says = FireSentence(e.Fire), At = e.Fire.At }; }
+  if (e.Record is Job j) { new JobNote { Job = j, Says = e.Fire.Sentence(), At = e.Fire.At }; }
 }
 
 app.Automations = new AutomationsSetup { Subjects = [new AutomationsKitTests.JobRules()] };

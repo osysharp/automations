@@ -1,0 +1,42 @@
+namespace Osysharp.Automations;
+
+/// The one row the hourly clock runs on — made when the app loads with an hourly rule of its own,
+/// or when the first rule is saved.
+public entity AutomationWatch {
+  AutomationWatchState State;
+  security {
+    allow read, create when RunsAutomations;
+    deny update;
+    deny delete;
+  }
+
+  /// The hourly clock starts when the app loads, if one of the app's own rules is hourly — once, whatever the number of
+  /// nodes or loads: a start hook runs on every one of them, so it looks before it makes the row. (A team's or a person's
+  /// hourly rule starts it when it is saved — `AutomationRule.Save`.) So no delivery asks whether the clock is running.
+  [OnStart]
+  internal static void StartTheHourlyClock() {
+    var hourly = App.Setting<AutomationsSetup>().Subjects.Any(s => s.Defaults().Any(d => d.Hourly && !d.Off));
+    if (hourly && !AutomationWatch.Any()) { new AutomationWatch(); }
+  }
+}
+
+/// Every hour: each hourly rule, on each record its subject is watching, once for each time its clock started.
+public workflow AutomationClock {
+  Tracks    = AutomationWatch.State;
+  Autostart = true;
+  Initial   = Watching;
+
+  event Stop();
+
+  state Watching {
+    subscribe Stop() as Stopping {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Tick(After = TimeSpan.FromHours(1), ThenEvery = TimeSpan.FromHours(1)) { AutomationFire.Sweep(DurableClock.UtcNow); }
+        Unfinished { }
+      }
+    }
+    on Stopping() { goto Stopped; }
+  }
+  terminal cancel Stopped { }
+}

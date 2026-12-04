@@ -1,0 +1,7 @@
+namespace Osysharp.Automations;
+
+/// The conditions and the steps of a set of rules, each in its order.
+public class RuleParts {
+  public List<AutomationTest> Tests = [];
+  public List<AutomationStep> Steps = [];
+}

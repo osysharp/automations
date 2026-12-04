@@ -48,7 +48,7 @@ void a_teams_hourly_rule_reads_hours_at_least_and_at_most() {
   Assert.Equal("stuck", JobOf(card).Labels);
 }
 
-// The clock runs from the moment the app is loaded: its start hook (`StartTheHourlyClock`) made the one row it runs on,
+// The clock runs from the moment the app is loaded: its start hook (`AutomationWatch.StartTheHourlyClock`) made the one row it runs on,
 // before anything happened to any job — so no delivery has to ask whether it is running.
 [Test(Shop)]
 void the_hourly_clock_runs_from_the_moment_the_app_is_loaded() {

@@ -29,7 +29,7 @@ void a_rule_is_written_in_the_editor_when_then() {
   Ui.Visit("/settings/automations");
   Ui.Click("Add a rule");
   Ui.Fill("Name", "Bulk jobs are labelled");
-  Ui.Select("When", On<JobPlaced>());
+  Ui.Select("When", AutomationSubjectBase.On<JobPlaced>());
   Ui.Click("Add a condition");
   Ui.Select("Asks", "Copies");
   Ui.Select("Compared", ConditionOp.AtLeast);
@@ -63,7 +63,7 @@ void a_step_that_takes_a_date_and_a_list_is_set_up_and_what_is_missing_is_said_a
   Ui.Visit("/settings/automations");
   Ui.Click("Add a rule");
   Ui.Fill("Name", "Big runs wait for paper");
-  Ui.Select("When", On<JobPlaced>());
+  Ui.Select("When", AutomationSubjectBase.On<JobPlaced>());
   Ui.Click("Add a step");
   Ui.Select("Does", "AutomationsKitTests.HoldUntil");
   Ui.Click("Choose");
@@ -126,9 +126,9 @@ void the_apps_rule_is_copied_for_the_team_and_for_one_printer_locked_and_restore
 void what_ran_is_on_the_history_and_says_what_it_did() {
   var posters = Place("posters", copies: 600);
   runas (Max) {
-    Rule("Gloss goes plain", On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Gloss.Name)],
+    Rule("Gloss goes plain", AutomationSubjectBase.On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Gloss.Name)],
          [Step(Actions.Of(UsePaper), Set("paper", Paper.Plain.Name))]);
-    Rule("Plain goes gloss", On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Plain.Name)],
+    Rule("Plain goes gloss", AutomationSubjectBase.On<JobChanged>(), [Picked("Paper", ConditionOp.Is, Paper.Plain.Name)],
          [Step(Actions.Of(UsePaper), Set("paper", Paper.Gloss.Name))]);
   }
   var cards = Place("cards", paper: Paper.Gloss);

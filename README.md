@@ -9,7 +9,7 @@ what can be done to it is its `[Action]` functions, and what a rule may ask of i
 has events and actions has rules, with nothing more to write.
 
 ```osy
-use Osysharp.Automations@0;
+use Osysharp.Automations@1;
 
 policy RunsAutomations => IsAgent;        // who works with rules, and keeps their own
 policy ManagesAutomations => IsAdmin;     // who keeps the team's, and copies and locks the app's
@@ -104,16 +104,16 @@ void the_rules_that_run_on_a_job_are_read_at_once_however_many_the_team_has() {
   var one = 0;
   var rules = 0;
   runas (Max) {
-    var subject = SubjectFor(Jobs());
+    var subject = AutomationSubjectBase.SubjectFor(Jobs());
     var mark = Cost.Mark();
-    rules = RulesFor(subject, Job.Single(x => x.Id == job)).Count;
+    rules = AutomationSubjectBase.RulesFor(subject, Job.Single(x => x.Id == job)).Count;
     one = Cost.StatementsSince(mark);
   }
   runas (Max) { for (var i = 2; i <= 8; i++) { LabelRule(i); } }
   runas (Max) {
-    var subject = SubjectFor(Jobs());
+    var subject = AutomationSubjectBase.SubjectFor(Jobs());
     var mark = Cost.Mark();
-    var run = RulesFor(subject, Job.Single(x => x.Id == job));
+    var run = AutomationSubjectBase.RulesFor(subject, Job.Single(x => x.Id == job));
     var eight = Cost.StatementsSince(mark);
     Log.Information("RulesFor: " + one + " statements with one rule of the team's, " + eight + " with eight");
     Assert.Equal(rules + 7, run.Count);
@@ -135,7 +135,7 @@ using AutomationsKitTests;
 [Test(Shop)]
 void the_teams_copy_replaces_the_apps_rule_for_everyone_and_restoring_it_brings_the_apps_back() {
   runas (Max) {
-    CopyRule(Jobs(), "big-runs-recycled", AutomationLayer.Team);
+    AutomationRule.Copy(Jobs(), "big-runs-recycled", AutomationLayer.Team);
     ChangeCopy(CopyOf("big-runs-recycled"), Paper.Gloss);
   }
   var posters = Place("posters", copies: 600);
@@ -143,9 +143,9 @@ void the_teams_copy_replaces_the_apps_rule_for_everyone_and_restoring_it_brings_
   Assert.Equal("Rule “Big runs go on recycled paper” (as Max Berg): Use paper: Gloss.", Notes(posters)[0]);
   // The list says what replaces what.
   runas (Max) {
-    var line = RuleLines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
+    var line = AutomationRule.Lines(Jobs()).Single(l => l.Key == "default:big-runs-recycled");
     Assert.Contains("The team's copy replaces it", line.Notes);
-    RemoveRule(CopyOf("big-runs-recycled"));
+    AutomationRule.Discard(CopyOf("big-runs-recycled"));
   }
   var leaflets = Place("leaflets", copies: 900);
   Assert.Equal(Paper.Recycled, JobOf(leaflets).Paper);
