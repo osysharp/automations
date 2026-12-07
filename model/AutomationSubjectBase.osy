@@ -150,6 +150,7 @@ public class AutomationSubjectBase {
 
   /// The record types rules can be about, by full name: each the app adds to, and each that some event is about and some
   /// `[Action]` is done to.
+  [SuppressWarning("cost-clause-calls-the-server-per-element")]   // the app's catalogue of events: its own types, a few dozen
   internal static List<string> SubjectKeys() {
     List<string> keys = [];
     foreach (var s in App.Setting<AutomationsSetup>().Subjects) { if (!keys.Contains(s.Record)) { keys.Add(s.Record); } }
@@ -157,9 +158,7 @@ public class AutomationSubjectBase {
     foreach (var a in Actions.Catalog()) {
       var record = a.Subject;
       if (record == "" || keys.Contains(record)) { continue; }
-      foreach (var e in catalog) {
-        if (IsTriggerOf(e, record)) { keys.Add(record); break; }
-      }
+      if (catalog.Any(e => IsTriggerOf(e, record))) { keys.Add(record); }
     }
     return keys;
   }
@@ -200,11 +199,10 @@ public class AutomationSubjectBase {
   }
 
   /// The events rules about `subject` run on — its triggers, from the app's catalogue of events.
+  [SuppressWarning("cost-clause-calls-the-server-per-element")]   // the app's catalogue of events: its own types, a few dozen
   internal static List<EventInfo> TriggersOf(AutomationSubjectBase subject) {
     var record = subject.Record;
-    List<EventInfo> triggers = [];
-    foreach (var e in Events.Catalog()) { if (IsTriggerOf(e, record)) { triggers.Add(e); } }
-    return triggers;
+    return Events.Catalog().Where(e => IsTriggerOf(e, record)).ToList();
   }
 
   /// What the editor offers for `subject`: its triggers…

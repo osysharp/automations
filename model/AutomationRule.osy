@@ -145,6 +145,7 @@ public entity AutomationRule {
   /// The rules of `subject`, as the reader sees them: the app's (or the copy that replaces each), the team's own, and the
   /// reader's own — each with what they may do with it.
   [SuppressWarning("cost-unbounded-read")]   // one subject's rules — the team's and the reader's own — and its locks
+  [SuppressWarning("cost-rows-counted-in-memory")]   // the team's and the reader's rules are read whole for the lines; the filter picks those that replace no default
   public static List<RuleLine> Lines(string subjectKey) {
     var subject = AutomationSubjectBase.SubjectFor(subjectKey);
     var key = subject.Record;
@@ -181,24 +182,23 @@ public entity AutomationRule {
       if (teamCopy != null) { lines.Add(RowLine(subject, conditions, teamCopy!, parts, manager, meId, d, locked)); }
       if (myCopy != null) { lines.Add(RowLine(subject, conditions, myCopy!, parts, manager, meId, d, locked)); }
     }
-    foreach (var r in team) { if (r.Replaces == "") { lines.Add(RowLine(subject, conditions, r, parts, manager, meId, null, false)); } }
-    foreach (var r in mine) { if (r.Replaces == "") { lines.Add(RowLine(subject, conditions, r, parts, manager, meId, null, false)); } }
+    foreach (var r in team.Where(x => x.Replaces == "")) { lines.Add(RowLine(subject, conditions, r, parts, manager, meId, null, false)); }
+    foreach (var r in mine.Where(x => x.Replaces == "")) { lines.Add(RowLine(subject, conditions, r, parts, manager, meId, null, false)); }
     return lines;
   }
 
+  [SuppressWarning("cost-clause-calls-the-server-per-element")]   // one rule's tests, a handful
   private static RuleLine RowLine(AutomationSubjectBase subject, List<AutomationCondition> conditions, AutomationRule r, RuleParts parts, bool manager, Guid meId,
                    AutomationDefault? original, bool locked) {
     var id = r.Id;
     var tests = parts.Tests.Where(x => x.Rule.Id == id).ToList();
     var steps = parts.Steps.Where(x => x.Rule.Id == id).ToList();
     var mineToEdit = r.Layer == AutomationLayer.Personal ? r.Owner.Id == meId : manager;
-    List<string> testWords = [];
-    foreach (var t in tests) { testWords.Add(AutomationCondition.TestWordsIn(conditions, new AutomationTestSpec { Condition = t.Condition, Op = t.Op, Value = t.Value })); }
     var line = new RuleLine {
       Key = "rule:" + id.ToString(), Name = r.Name,
       Whose = r.Layer == AutomationLayer.Team ? "The team's" : "Yours",
       When = AutomationSubjectBase.WhenWords(subject, r.When, r.Hourly),
-      If = string.Join(" " + Translate("and") + " ", testWords),
+      If = string.Join(" " + Translate("and") + " ", tests.Select(t => AutomationCondition.TestWordsIn(conditions, new AutomationTestSpec { Condition = t.Condition, Op = t.Op, Value = t.Value }))),
       Then = string.Join(" · ", steps.Select(s => s.Label)),
       Default = r.Replaces, Row = id, Layer = r.Layer, Off = r.Off, Locked = locked,
       MayEdit = mineToEdit, MayRestore = mineToEdit && r.Replaces != "", MayMove = mineToEdit && r.Replaces == "",
