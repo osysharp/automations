@@ -32,12 +32,12 @@
 //     policy RunsAutomations => IsAgent;      // who sees the rules and keeps their own
 //     policy ManagesAutomations => IsAdmin;   // who keeps the team's, copies and locks the app's
 package Osysharp.Automations {
-  version "1.1.0";
-  minPlatform "0.28.0";
+  version "1.2.0";
+  minPlatform "0.29.4";
   summary     "rules that do an app's own work when something happens — a trigger from any event about the record or the hourly clock, conditions on the record's own fields as the rule's author may read them (and how long it has waited), and steps that are the app's own [Action] functions with the choices they offer; run in order, as the person who saved them under their own security, loop-protected, each fire recorded; the app's rules declared in code, copied by the team or a person to change them (restorable, lockable).";
   model "model/**/*.osy";
   layout "Osysharp.Automations" members;
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   // The hourly clock is a workflow.
   use Osysharp.Workflow;
   // The rules page, the editor and the history — themed by the app.
